@@ -78,7 +78,7 @@ export default function AdminMembersPage() {
             <div className="flex justify-between items-start gap-2">
               <div>
                 <p className="font-bold">{m.full_name} {m.christian_name && `(${m.christian_name})`}</p>
-                <p className="text-sm text-gray-600">ደብር: {m.parish} · ስልክ: {m.phone} · ዓ.ል: {m.birth_year}</p>
+                <p className="text-sm text-gray-600">ደብር: {m.parish} · ስልክ: {m.phone} · የትውልድ ዓመት (ግሪጎሪያን): {m.birth_year}</p>
               </div>
               {m.role === 'main_admin' && (
                 <span className="text-xs bg-amber-200 rounded px-2 py-1">ዋና አስተዳዳሪ</span>
@@ -92,6 +92,7 @@ export default function AdminMembersPage() {
               {m.interests && <p>ፍላጎት: {m.interests}</p>}
               {m.instagram && <p>Instagram: {m.instagram}</p>}
               {m.tiktok && <p>TikTok: {m.tiktok}</p>}
+              {m.telegram && <p>Telegram: {m.telegram}</p>}
               <p>
                 የወላጅ ፈቃድ: {m.guardian_consent_at ? 'አለ' : 'የለም'}
               </p>
