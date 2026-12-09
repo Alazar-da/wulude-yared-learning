@@ -1,3 +1,4 @@
+-- ማስታወሻ: ይህ ፋይል ለማጣቀሻ ነው። በ Supabase ላይ ቀድሞ ስለሮጠ እንደገና አያሂዱት (policy ስሞች ይደግማሉ)።
 -- ========== Helper functions (RLS recursion ለመከላከል security definer) ==========
 create or replace function public.is_approved() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -34,9 +35,17 @@ revoke all on function public.is_approved(), public.my_role(), public.my_is_orda
 grant execute on function public.is_approved(), public.my_role(), public.my_is_ordained(),
   public.is_staff(), public.is_admin(), public.is_main_admin() to authenticated;
 
+-- authenticated role ለሰንጠረዦች GRANT (ያለዚህ RLS ብቻ በቂ አይደለም)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.members, public.posts, public.post_views,
+  public.questions, public.schedule_changes to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+-- ያልገቡ (anon) ተጠቃሚዎች ምንም እንዳያዩ
 revoke all on public.members, public.posts, public.post_views,
   public.questions, public.schedule_changes from anon;
 
+-- ========== members ==========
 create policy members_select_own on public.members
   for select to authenticated using (id = auth.uid());
 
@@ -67,6 +76,7 @@ create view public.members_public as
 revoke all on public.members_public from anon;
 grant select on public.members_public to authenticated;
 
+-- ========== posts ==========
 create policy posts_select on public.posts
   for select to authenticated
   using (
@@ -91,6 +101,7 @@ create policy posts_delete on public.posts
   for delete to authenticated
   using (public.is_admin() or (public.is_staff() and author_id = auth.uid()));
 
+-- ========== post_views ==========
 create policy post_views_select on public.post_views
   for select to authenticated
   using (member_id = auth.uid() or public.is_staff());
@@ -103,6 +114,7 @@ create policy post_views_insert on public.post_views
     and exists (select 1 from public.posts p where p.id = post_id)
   );
 
+-- ========== questions ==========
 create policy questions_select on public.questions
   for select to authenticated
   using (
@@ -126,6 +138,7 @@ create policy questions_update_staff on public.questions
 create policy questions_delete_admin on public.questions
   for delete to authenticated using (public.is_admin());
 
+-- ========== schedule_changes ==========
 create policy schedule_select on public.schedule_changes
   for select to authenticated using (public.is_approved());
 
