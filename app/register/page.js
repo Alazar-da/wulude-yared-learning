@@ -14,7 +14,7 @@ export default function RegisterPage() {
     full_name: '', christian_name: '', parish: '', phone: '', birth_year: '',
     church_education: '', is_ordained: false,
     school_level: '', employed: '', work_field: '',
-    interests: '', instagram: '', tiktok: '',
+    interests: '', instagram: '', tiktok: '', telegram: '',
     data_consent: false, guardian_consent: false,
   });
   const [error, setError] = useState('');
@@ -24,15 +24,19 @@ export default function RegisterPage() {
     setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   const year = new Date().getFullYear();
-  const by = parseInt(f.birth_year, 10);
+  const ethYearNow = year - 8;
+  const byEth = parseInt(f.birth_year, 10);
+  const gregYear = byEth ? byEth + 8 : 0;
   // schema check: ጎልማሳ = birth_year < ዓመት - 18
-  const isMinor = !!by && by >= year - 18;
+  const isMinor = !!gregYear && gregYear >= year - 18;
 
   async function onSubmit(e) {
     e.preventDefault();
     setError('');
 
-    if (!by || by < 1900 || by > year) return setError('የትውልድ ዓመት (በዓ.ም ሳይሆን በዓለም አቆጣጠር) በትክክል ያስገቡ።');
+    if (!byEth || byEth < 1910 || byEth > ethYearNow) {
+      return setError(`የትውልድ ዓመት በኢትዮጵያ ዓ.ም. (ለምሳሌ 1992) በትክክል ያስገቡ።`);
+    }
     if (f.password.length < 8) return setError('የይለፍ ቃል ቢያንስ 8 ፊደል መሆን አለበት።');
     if (!f.data_consent) return setError('የመረጃ አጠቃቀም ፈቃድ መስጠት ግዴታ ነው።');
     if (isMinor && !f.guardian_consent) return setError('ከ18 ዓመት በታች ስለሆኑ የወላጅ/አሳዳጊ ፈቃድ ያስፈልጋል።');
@@ -41,7 +45,6 @@ export default function RegisterPage() {
 
     let { data, error: signErr } = await supabase.auth.signUp({ email: f.email, password: f.password });
     if (signErr && /already/i.test(signErr.message)) {
-      // ቀድሞ አካውንት ተፈጥሮ ከሆነ (ቀዳሚ ሙከራ በ members insert ላይ ከከሸፈ)
       const r = await supabase.auth.signInWithPassword({ email: f.email, password: f.password });
       data = r.data;
       signErr = r.error;
@@ -52,7 +55,7 @@ export default function RegisterPage() {
       return;
     }
     if (!data.session) {
-      setError('ኢሜይልዎን ያረጋግጡ እና ከዚያ ይግቡ። (Supabase ውስጥ "Confirm email" ጠፍቶ መሆን አለበት)');
+      setError('ኢሜይልዎን ያረጋግጡ እና ከዚያ ይግቡ።');
       setLoading(false);
       return;
     }
@@ -64,7 +67,7 @@ export default function RegisterPage() {
       christian_name: f.christian_name.trim() || null,
       parish: f.parish.trim(),
       phone: f.phone.trim(),
-      birth_year: by,
+      birth_year: gregYear,
       church_education: f.church_education.trim() || null,
       is_ordained: f.is_ordained,
       school_level: f.school_level.trim() || null,
@@ -73,6 +76,7 @@ export default function RegisterPage() {
       interests: f.interests.trim() || null,
       instagram: f.instagram.trim() || null,
       tiktok: f.tiktok.trim() || null,
+      telegram: f.telegram.trim() || null,
       data_consent_at: now,
       guardian_consent_at: isMinor ? now : null,
     });
@@ -99,7 +103,7 @@ export default function RegisterPage() {
         <input className={input} placeholder="የክርስትና ስም" value={f.christian_name} onChange={set('christian_name')} />
         <input className={input} required placeholder="ደብር" value={f.parish} onChange={set('parish')} />
         <input className={input} required type="tel" placeholder="ስልክ (09...)" value={f.phone} onChange={set('phone')} />
-        <input className={input} required type="number" placeholder="የትውልድ ዓመት (ለምሳሌ 2001)" value={f.birth_year} onChange={set('birth_year')} />
+        <input className={input} required type="number" placeholder="የትውልድ ዓመት በዓ.ም. (ለምሳሌ 1992)" value={f.birth_year} onChange={set('birth_year')} />
 
         <h2 className="font-semibold pt-2">ትምህርት</h2>
         <input className={input} placeholder="የአብነት ትምህርት (ለምሳሌ ንባብ፣ ዜማ፣ ቅኔ)" value={f.church_education} onChange={set('church_education')} />
@@ -119,6 +123,7 @@ export default function RegisterPage() {
           <input className={input} placeholder="የስራ መስክ" value={f.work_field} onChange={set('work_field')} />
         )}
         <textarea className={input} rows={3} placeholder="ፍላጎት/ተሰጥኦ" value={f.interests} onChange={set('interests')} />
+        <input className={input} placeholder="Telegram username (አማራጭ፣ ለምሳሌ @username)" value={f.telegram} onChange={set('telegram')} />
         <input className={input} placeholder="Instagram (አማራጭ)" value={f.instagram} onChange={set('instagram')} />
         <input className={input} placeholder="TikTok (አማራጭ)" value={f.tiktok} onChange={set('tiktok')} />
 
