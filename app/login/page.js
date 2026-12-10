@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabase/client';
 
 export default function LoginPage() {
@@ -17,8 +17,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
-    if (authError) {
+    const { data, error: signErr } = await supabase.auth.signInWithPassword({ email, password });
+    if (signErr) {
       setError('ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።');
       setLoading(false);
       return;
@@ -26,45 +26,91 @@ export default function LoginPage() {
 
     const { data: member } = await supabase
       .from('members')
-      .select('status, role')
+      .select('status')
       .eq('id', data.user.id)
       .maybeSingle();
 
-    if (!member) return router.replace('/register');
-    if (member.status === 'pending') return router.replace('/pending');
-    if (member.status === 'rejected') {
-      await supabase.auth.signOut();
-      setError('ምዝገባዎ አልተፈቀደም። እባክዎ ወደ ማህበሩ ያነጋግሩ።');
-      setLoading(false);
-      return;
-    }
-    router.replace(member.role === 'main_admin' ? '/admin/members' : '/');
+    if (!member) router.replace('/register');
+    else if (member.status !== 'approved') router.replace('/pending');
+    else router.replace('/');
+  }
+
+  async function loginWithGoogle() {
+    setError('');
+    const { error: gErr } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (gErr) setError('በ Google መግባት አልተቻለም።');
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-amber-50 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-sm bg-white rounded-xl shadow p-6 space-y-4">
-        <h1 className="text-2xl font-bold text-center text-amber-900">ውሉደ ያሬድ</h1>
-        <p className="text-center text-gray-600">ይግቡ</p>
+    <main className="min-h-screen bg-[#F4F6FA] flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-lg overflow-hidden border border-[#D4AF37]/30">
+        <div className="bg-[#0F2042] text-center py-7 px-4 border-b-4 border-[#D4AF37]">
+          <img
+            src="/logo.png"
+            alt="ውሉደ ያሬድ"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            className="w-20 h-20 mx-auto mb-3 rounded-full object-cover border-2 border-[#D4AF37] bg-[#0B1730]"
+          />
+          <h1 className="text-2xl font-bold text-[#D4AF37] tracking-wide">ውሉደ ያሬድ</h1>
+          <p className="text-xs text-slate-300 mt-1">በኤጃቲ ቅድስት ኪዳነ ምሕረት ቤተክርስቲያን</p>
+        </div>
 
-        <input type="email" required placeholder="ኢሜይል" value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="w-full border rounded-lg p-3" />
-        <input type="password" required placeholder="የይለፍ ቃል" value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="w-full border rounded-lg p-3" />
+        <div className="p-6 space-y-5">
+          <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-sm font-semibold">
+            <span className="bg-[#0F2042] text-[#D4AF37] text-center py-2 rounded-lg">
+              ግባ (Sign In)
+            </span>
+            <Link href="/register" className="text-slate-600 hover:text-[#0F2042] text-center py-2 rounded-lg">
+              ተመዝገብ (Sign Up)
+            </Link>
+          </div>
 
-        {error && <p className="text-red-600 text-sm">{error}</p>}
+          <button
+            type="button"
+            onClick={loginWithGoogle}
+            className="w-full flex items-center justify-center gap-2 border border-slate-300 hover:bg-slate-50 rounded-xl py-2.5 text-sm font-semibold text-slate-800 transition"
+          >
+            <span>G</span>
+            <span>በ Google ቀጥታ ግባ (Continue with Google)</span>
+          </button>
 
-        <button disabled={loading}
-          className="w-full bg-amber-800 text-white rounded-lg p-3 font-semibold disabled:opacity-50">
-          {loading ? 'በመግባት ላይ...' : 'ግባ'}
-        </button>
+          <div className="flex items-center gap-3 text-xs text-slate-400">
+            <div className="flex-1 h-px bg-slate-200" />
+            <span>ወይም በኢሜይል</span>
+            <div className="flex-1 h-px bg-slate-200" />
+          </div>
 
-        <p className="text-center text-sm">
-          አካውንት የለዎትም? <Link href="/register" className="text-amber-800 underline">ይመዝገቡ</Link>
-        </p>
-      </form>
+          <form onSubmit={onSubmit} className="space-y-3">
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ኢሜይል"
+              className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0F2042]"
+            />
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="የይለፍ ቃል"
+              className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0F2042]"
+            />
+            {error && <p className="text-red-600 text-xs">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-[#0F2042] hover:bg-[#162D5C] text-[#D4AF37] font-bold rounded-xl py-3 text-sm transition disabled:opacity-50"
+            >
+              {loading ? 'በመግባት ላይ...' : 'ግባ'}
+            </button>
+          </form>
+        </div>
+      </div>
     </main>
   );
 }
