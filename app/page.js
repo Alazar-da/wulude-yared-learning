@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../lib/supabase/client';
 import { dateKey, ethTime, nextSunday } from '../lib/time';
+import { disableSundayAlarms, enableSundayAlarms, isAlarmEnabled } from '../lib/alarms';
 import PostFeed from '../components/PostFeed';
 
 const STAFF_ROLES = ['teacher', 'admin', 'main_admin'];
@@ -13,7 +14,13 @@ export default function HomePage() {
   const router = useRouter();
   const [member, setMember] = useState(null);
   const [schedule, setSchedule] = useState(null);
+  const [alarmOn, setAlarmOn] = useState(false);
+  const [alarmMsg, setAlarmMsg] = useState('');
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setAlarmOn(isAlarmEnabled());
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -69,6 +76,19 @@ export default function HomePage() {
     load();
     return () => { alive = false; };
   }, [supabase, router]);
+
+  async function toggleAlarm() {
+    setAlarmMsg('');
+    if (alarmOn) {
+      await disableSundayAlarms();
+      setAlarmOn(false);
+      setAlarmMsg('የእሁድ ማስታወሻ ደወል ጠፍቷል።');
+    } else {
+      const res = await enableSundayAlarms();
+      if (res.ok) setAlarmOn(true);
+      setAlarmMsg(res.message);
+    }
+  }
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -131,22 +151,39 @@ export default function HomePage() {
 
       <main className="max-w-4xl mx-auto px-4 py-5 space-y-5">
         {schedule && (
-          <div className="rounded-2xl bg-[#0F2042] text-white p-4 border border-[#D4AF37]/50 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold text-[#D4AF37]">
-                ቀጣይ የእሁድ መርሐ ግብር ({schedule.date})
-              </p>
-              <p className="text-sm font-bold mt-0.5">
-                {schedule.cancelled ? '⚠️ መርሐ ግብሩ ተሰርዟል' : `${schedule.topic} — ${schedule.time}`}
-              </p>
-              {schedule.note && <p className="text-xs text-slate-300 mt-0.5">{schedule.note}</p>}
+          <div className="rounded-2xl bg-[#0F2042] text-white p-4 border border-[#D4AF37]/50 shadow-sm space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-[#D4AF37]">
+                  ቀጣይ የእሁድ መርሐ ግብር ({schedule.date})
+                </p>
+                <p className="text-sm font-bold mt-0.5">
+                  {schedule.cancelled ? '⚠️ መርሐ ግብሩ ተሰርዟል' : `${schedule.topic} — ${schedule.time}`}
+                </p>
+                {schedule.note && <p className="text-xs text-slate-300 mt-0.5">{schedule.note}</p>}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleAlarm}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                    alarmOn
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                      : 'bg-white/10 border-[#D4AF37]/50 text-[#D4AF37]'
+                  }`}
+                >
+                  {alarmOn ? '🔔 የእሁድ ደወል በርቷል' : '🔕 የእሁድ ደወል አብራ'}
+                </button>
+                <Link
+                  href="/quizzes"
+                  className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#D4AF37] text-[#0F2042] text-xs font-bold shrink-0"
+                >
+                  የሳምንቱን ፈተና ውሰድ →
+                </Link>
+              </div>
             </div>
-            <Link
-              href="/quizzes"
-              className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#D4AF37] text-[#0F2042] text-xs font-bold shrink-0"
-            >
-              የሳምንቱን ፈተና ውሰድ →
-            </Link>
+            {alarmMsg && <p className="text-xs text-[#D4AF37]">{alarmMsg}</p>}
           </div>
         )}
 
