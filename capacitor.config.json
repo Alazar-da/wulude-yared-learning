@@ -1,0 +1,21 @@
+{
+  "appId": "org.zejate.wuludeyared",
+  "appName": "Wulude Yared Ze-Jate",
+  "webDir": "public",
+  "server": {
+    "url": "https://wulude-yared-app.vercel.app",
+    "cleartext": false,
+    "allowNavigation": [
+      "wulude-yared-app.vercel.app",
+      "viwrkmwkoiulbvdvzdle.supabase.co",
+      "accounts.google.com",
+      "*.googleusercontent.com"
+    ]
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#0F2042"
+    }
+  }
+}
