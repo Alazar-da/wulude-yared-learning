@@ -1,24 +1,64 @@
 'use client';
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
 
 export default function LoginPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
+  const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+
+  async function handleGoogleLogin() {
+    setError('');
+    setLoading(true);
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      },
+    });
+    if (oauthError) {
+      setError('በGoogle መግባት አልተቻለም። እባክዎ ደግመው ይሞክሩ።');
+      setLoading(false);
+    }
+  }
 
   async function onSubmit(e) {
     e.preventDefault();
     setError('');
+    setMessage('');
     setLoading(true);
 
-    const { data, error: signErr } = await supabase.auth.signInWithPassword({ email, password });
-    if (signErr) {
+    if (mode === 'signup') {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+      if (signUpError) {
+        setError(signUpError.message || 'መመዝገብ አልተቻለም።');
+        setLoading(false);
+        return;
+      }
+      if (data?.session) {
+        router.push('/register');
+        return;
+      }
+      setMessage('የማረጋገጫ ሊንክ ወደ ኢሜይልዎ ተልኳል። እባክዎ ኢሜይልዎን ያረጋግጡ።');
+      setLoading(false);
+      return;
+    }
+
+    const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    if (authError) {
       setError('ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም።');
       setLoading(false);
       return;
@@ -30,87 +70,130 @@ export default function LoginPage() {
       .eq('id', data.user.id)
       .maybeSingle();
 
-    if (!member) router.replace('/register');
-    else if (member.status !== 'approved') router.replace('/pending');
-    else router.replace('/');
-  }
-
-  async function loginWithGoogle() {
-    setError('');
-    const { error: gErr } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (gErr) setError('በ Google መግባት አልተቻለም።');
+    if (!member) {
+      router.push('/register');
+    } else if (member.status === 'pending') {
+      router.push('/pending');
+    } else if (member.status === 'rejected') {
+      setError('የአባልነት ጥያቄዎ ውድቅ ተደርጓል። እባክዎ አስተዳዳሪን ያነጋግሩ።');
+      setLoading(false);
+    } else {
+      router.push('/');
+    }
   }
 
   return (
-    <main className="min-h-screen bg-[#F4F6FA] flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-lg overflow-hidden border border-[#D4AF37]/30">
-        <div className="bg-[#0F2042] text-center py-7 px-4 border-b-4 border-[#D4AF37]">
+    <div className="min-h-screen bg-[#0F2042] flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border-2 border-[#D4AF37]/60 overflow-hidden">
+        <div className="bg-[#0F2042] px-6 py-6 text-center border-b-2 border-[#D4AF37]">
           <img
-            src="/logo.png"
-            alt="ውሉደ ያሬድ"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            className="w-20 h-20 mx-auto mb-3 rounded-full object-cover border-2 border-[#D4AF37] bg-[#0B1730]"
+            src="/logo.jpeg"
+            alt="ውሉደ ያሬድ ዘ-ጃቴ"
+            className="w-20 h-20 mx-auto rounded-full object-cover border-2 border-[#D4AF37] shadow-md bg-white"
           />
-          <h1 className="text-2xl font-bold text-[#D4AF37] tracking-wide">ውሉደ ያሬድ</h1>
-          <p className="text-xs text-slate-300 mt-1">በኤጃቲ ቅድስት ኪዳነ ምሕረት ቤተክርስቲያን</p>
+          <h1 className="mt-3 text-2xl font-bold text-[#D4AF37]">ውሉደ ያሬድ ዘ-ጃቴ</h1>
+          <p className="mt-1 text-xs text-slate-200">
+            የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል ዲያቆናት ማኅበር
+          </p>
         </div>
 
         <div className="p-6 space-y-5">
-          <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-sm font-semibold">
-            <span className="bg-[#0F2042] text-[#D4AF37] text-center py-2 rounded-lg">
+          <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => { setMode('login'); setError(''); setMessage(''); }}
+              className={`py-2 text-sm font-semibold rounded-lg transition ${
+                mode === 'login' ? 'bg-[#0F2042] text-[#D4AF37] shadow' : 'text-slate-600'
+              }`}
+            >
               ግባ (Sign In)
-            </span>
-            <Link href="/register" className="text-slate-600 hover:text-[#0F2042] text-center py-2 rounded-lg">
-              ተመዝገብ (Sign Up)
-            </Link>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('signup'); setError(''); setMessage(''); }}
+              className={`py-2 text-sm font-semibold rounded-lg transition ${
+                mode === 'signup' ? 'bg-[#0F2042] text-[#D4AF37] shadow' : 'text-slate-600'
+              }`}
+            >
+              አዲስ አካውንት (Sign Up)
+            </button>
           </div>
 
           <button
             type="button"
-            onClick={loginWithGoogle}
-            className="w-full flex items-center justify-center gap-2 border border-slate-300 hover:bg-slate-50 rounded-xl py-2.5 text-sm font-semibold text-slate-800 transition"
+            onClick={handleGoogleLogin}
+            disabled={loading}
+            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm shadow-sm transition disabled:opacity-60"
           >
-            <span>G</span>
-            <span>በ Google ቀጥታ ግባ (Continue with Google)</span>
+            <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"/>
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.7z"/>
+              <path fill="#FBBC05" d="M5.3 14.8c-.2-.8-.4-1.8-.4-2.8s.2-2 .4-2.8L1.6 6.4C.6 8.1 0 10 0 12s.6 3.9 1.6 5.6l3.7-2.8z"/>
+              <path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 20.4 7.4 23 12 23z"/>
+            </svg>
+            በGoogle ይቀጥሉ (Continue with Google)
           </button>
 
-          <div className="flex items-center gap-3 text-xs text-slate-400">
-            <div className="flex-1 h-px bg-slate-200" />
-            <span>ወይም በኢሜይል</span>
-            <div className="flex-1 h-px bg-slate-200" />
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 text-xs text-slate-400">ወይም በኢሜይል</span>
+            <div className="flex-grow border-t border-slate-200" />
           </div>
 
-          <form onSubmit={onSubmit} className="space-y-3">
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ኢሜይል"
-              className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0F2042]"
-            />
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="የይለፍ ቃል"
-              className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0F2042]"
-            />
-            {error && <p className="text-red-600 text-xs">{error}</p>}
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+              {error}
+            </div>
+          )}
+          {message && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+              {message}
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">ኢሜይል</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">የይለፍ ቃል</label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] text-slate-900"
+              />
+            </div>
+
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#0F2042] hover:bg-[#162D5C] text-[#D4AF37] font-bold rounded-xl py-3 text-sm transition disabled:opacity-50"
+              className="w-full py-2.5 rounded-xl bg-[#0F2042] hover:bg-[#162d5c] text-[#D4AF37] font-bold shadow transition disabled:opacity-60"
             >
-              {loading ? 'በመግባት ላይ...' : 'ግባ'}
+              {loading ? 'በመጠበቅ ላይ...' : mode === 'login' ? 'ግባ' : 'አካውንት ፍጠር'}
             </button>
           </form>
+
+          <p className="text-center text-xs text-slate-500">
+            አዲስ አባል ነዎት?{' '}
+            <Link href="/register" className="text-[#0F2042] font-semibold underline">
+              የአባልነት ቅጽ ይሙሉ
+            </Link>
+          </p>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
