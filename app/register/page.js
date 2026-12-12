@@ -4,347 +4,511 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
 
-const input = 'w-full border border-slate-300 rounded-xl p-3 text-sm bg-white focus:outline-none focus:border-[#0F2042]';
+const COUNTRY_CODES = [
+  { code: '+251', label: '🇪🇹 +251 (ኢትዮጵያ)' },
+  { code: '+1', label: '🇺🇸 +1 (USA/Canada)' },
+  { code: '+44', label: '🇬🇧 +44 (UK)' },
+  { code: '+971', label: '🇦🇪 +971 (UAE)' },
+  { code: '+966', label: '🇸🇦 +966 (Saudi Arabia)' },
+  { code: '+49', label: '🇩🇪 +49 (Germany)' },
+  { code: '+254', label: '🇰🇪 +254 (Kenya)' },
+  { code: '+27', label: '🇿🇦 +27 (South Africa)' },
+];
 
 const ETH_MONTHS = [
   'መስከረም', 'ጥቅምት', 'ኅዳር', 'ታኅሣሥ', 'ጥር', 'የካቲት',
   'መጋቢት', 'ሚያዝያ', 'ግንቦት', 'ሰኔ', 'ሐምሌ', 'ነሐሴ', 'ጳጉሜን',
 ];
+
 const GREG_MONTHS = [
-  'January (1)', 'February (2)', 'March (3)', 'April (4)', 'May (5)', 'June (6)',
-  'July (7)', 'August (8)', 'September (9)', 'October (10)', 'November (11)', 'December (12)',
-];
-const COUNTRY_CODES = [
-  ['+251', '🇪🇹 +251 (ኢትዮጵያ)'],
-  ['+1', '🇺🇸 +1 (አሜሪካ / ካናዳ)'],
-  ['+44', '🇬🇧 +44 (እንግሊዝ)'],
-  ['+971', '🇦🇪 +971 (UAE / ዱባይ)'],
-  ['+966', '🇸🇦 +966 (ሳዑዲ ዓረቢያ)'],
-  ['+49', '🇩🇪 +49 (ጀርመን)'],
-  ['+46', '🇸🇪 +46 (ስዊድን)'],
-  ['+47', '🇳🇴 +47 (ኖርዌይ)'],
-  ['+33', '🇫🇷 +33 (ፈረንሳይ)'],
-  ['+39', '🇮🇹 +39 (ጣሊያን)'],
-  ['+254', '🇰🇪 +254 (ኬንያ)'],
-  ['+249', '🇸🇩 +249 (ሱዳን)'],
-  ['+27', '🇿🇦 +27 (ደቡብ አፍሪካ)'],
-  ['+61', '🇦🇺 +61 (አውስትራሊያ)'],
-  ['+972', '🇮🇱 +972 (እስራኤል)'],
-  ['other', '🌍 ሌላ ሀገር (+...)'],
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-const CHURCH_EDU_OPTS = ['ንባብ', 'ዜማ', 'ቅኔ', 'ድጓ', 'አቋቋም', 'ቅዳሴ', 'መጽሐፍ', 'ገና አልጀመርኩም', 'ሌላ'];
-const SCHOOL_OPTS = ['የመጀመሪያ ደረጃ (1-8)', 'ሁለተኛ ደረጃ (9-12)', 'ቴክኒክና ሙያ (TVET)', 'ዲፕሎማ', 'ዲግሪ (Bachelor)', 'ማስተርስ / PhD', 'ሌላ'];
-const INTEREST_CHIPS = ['መዝሙር', 'ቅኔ', 'ዲዛይን/ግራፊክስ', 'ቪዲዮ/ሚዲያ', 'ማስተማር', 'በጎ አድራጎት'];
+const ABINET_LEVELS = [
+  'ንባብ ቤት',
+  'ቁጥር ቤት',
+  'ዜማ ቤት',
+  'ቅኔ ቤት',
+  'መጻሕፍት ቤት',
+  'አልጀመርኩም',
+];
+
+const SCHOOL_LEVELS = [
+  '1ኛ–8ኛ ክፍል',
+  '9ኛ–12ኛ ክፍል',
+  'ቴክኒክና ሙያ (TVET)',
+  'ዩኒቨርሲቲ/ኮሌጅ ተማሪ',
+  'ዲፕሎማ/ዲግሪ ተመራቂ',
+  'ማስተርስ/ከዚያ በላይ',
+];
+
+const INTEREST_CHIPS = [
+  'መዝሙር እና ዜማ',
+  'ትምህርት እና ስብከት',
+  'ዲዛይን እና ሚዲያ',
+  'ሶሻል ሚዲያ እና ቴክኖሎጂ',
+  'አደረጃጀት እና አስተዳደር',
+  'በጎ አድራጎት',
+];
 
 export default function RegisterPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [oauthUser, setOauthUser] = useState(null);
+
+  const [existingUser, setExistingUser] = useState(null);
+  const [checkingUser, setCheckingUser] = useState(true);
+
   const [calType, setCalType] = useState('eth'); // 'eth' | 'greg'
+  const [birthYear, setBirthYear] = useState('1998');
+  const [birthMonth, setBirthMonth] = useState('1');
+  const [birthDay, setBirthDay] = useState('1');
   const [countryCode, setCountryCode] = useState('+251');
-  const [customCode, setCustomCode] = useState('+');
+  const [selectedChips, setSelectedChips] = useState([]);
 
   const [f, setF] = useState({
-    email: '', password: '',
-    full_name: '', christian_name: '', parish: '', phone: '',
-    birth_year: '', birth_month: '1', birth_day: '1',
-    church_edu_sel: '', church_education: '', is_ordained: false,
-    school_sel: '', school_level: '', employed: '', work_field: '',
-    interests: '', instagram: '', tiktok: '', telegram: '',
-    data_consent: false, guardian_consent: false,
+    email: '',
+    password: '',
+    full_name: '',
+    christian_name: '',
+    parish: 'የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል',
+    phone: '',
+    church_education: '',
+    is_ordained: false,
+    school_level: '',
+    employed: '',
+    work_field: '',
+    interests: '',
+    telegram: '',
+    instagram: '',
+    tiktok: '',
+    data_consent: false,
+    guardian_consent: false,
   });
+
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    (async () => {
+    async function checkAuth() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: member } = await supabase.from('members').select('status').eq('id', user.id).maybeSingle();
-      if (member) {
-        router.replace(member.status === 'approved' ? '/' : '/pending');
-        return;
+      if (user) {
+        const { data: member } = await supabase
+          .from('members')
+          .select('status')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (member) {
+          router.replace(member.status === 'pending' ? '/pending' : '/');
+          return;
+        }
+        setExistingUser(user);
+        const metaName = user.user_metadata?.full_name || user.user_metadata?.name || '';
+        if (metaName) {
+          setF((prev) => ({ ...prev, full_name: prev.full_name || metaName }));
+        }
       }
-      setOauthUser(user);
-      if (user.user_metadata?.full_name) {
-        setF((prev) => ({ ...prev, full_name: prev.full_name || user.user_metadata.full_name }));
-      }
-    })();
-  }, [router, supabase]);
+      setCheckingUser(false);
+    }
+    checkAuth();
+  }, [supabase, router]);
 
-  const set = (k) => (e) =>
-    setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const set = (k) => (e) => {
+    const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    setF((prev) => ({ ...prev, [k]: val }));
+  };
 
-  const gregNow = new Date().getFullYear();
-  const maxYear = calType === 'eth' ? gregNow - 7 : gregNow;
-  const minYear = 1930;
-  const years = Array.from({ length: maxYear - minYear + 1 }, (_, i) => maxYear - i);
-  const months = calType === 'eth' ? ETH_MONTHS : GREG_MONTHS;
-  const maxDays = calType === 'eth' ? (Number(f.birth_month) === 13 ? 6 : 30) : 31;
-  const days = Array.from({ length: maxDays }, (_, i) => i + 1);
+  function toggleChip(chip) {
+    setSelectedChips((prev) =>
+      prev.includes(chip) ? prev.filter((c) => c !== chip) : [...prev, chip]
+    );
+  }
 
-  const selectedYear = parseInt(f.birth_year, 10);
-  const gregBy = selectedYear ? (calType === 'eth' ? selectedYear + 7 : selectedYear) : 0;
-  const isMinor = !!gregBy && gregBy >= gregNow - 18;
+  // Convert to approximate Gregorian year for DB age check
+  const gregBirthYear = useMemo(() => {
+    const y = parseInt(birthYear, 10);
+    if (!y) return 2000;
+    return calType === 'eth' ? y + 7 : y;
+  }, [birthYear, calType]);
 
-  async function signUpWithGoogle() {
-    setError('');
-    const { error: gErr } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (gErr) setError('በ Google መመዝገብ አልተቻለም።');
+  const currentGregYear = new Date().getFullYear();
+  const isMinor = currentGregYear - gregBirthYear < 18;
+
+  const yearOptions = useMemo(() => {
+    const maxY = calType === 'eth' ? currentGregYear - 12 : currentGregYear - 5;
+    const minY = calType === 'eth' ? 1940 : 1948;
+    const arr = [];
+    for (let y = maxY; y >= minY; y--) arr.push(y);
+    return arr;
+  }, [calType, currentGregYear]);
+
+  function switchCal(nextType) {
+    if (nextType === calType) return;
+    const y = parseInt(birthYear, 10) || 2000;
+    setBirthYear(String(nextType === 'greg' ? y + 7 : y - 7));
+    setCalType(nextType);
   }
 
   async function onSubmit(e) {
     e.preventDefault();
     setError('');
 
-    if (!gregBy) return setError('እባክዎ የትውልድ ዓመትዎን ከዝርዝሩ ይምረጡ።');
-    if (!oauthUser && f.password.length < 8) return setError('የይለፍ ቃል ቢያንስ 8 ፊደል መሆን አለበት።');
-    if (!f.data_consent) return setError('የመረጃ አጠቃቀም ፈቃድ መስጠት ግዴታ ነው።');
-    if (isMinor && !f.guardian_consent) return setError('ከ18 ዓመት በታች ስለሆኑ የወላጅ/አሳዳጊ ፈቃድ ያስፈልጋል።');
-
-    setLoading(true);
-    let userId = oauthUser?.id;
-
-    if (!oauthUser) {
-      let { data, error: signErr } = await supabase.auth.signUp({ email: f.email, password: f.password });
-      if (signErr && /already/i.test(signErr.message)) {
-        const r = await supabase.auth.signInWithPassword({ email: f.email, password: f.password });
-        data = r.data;
-        signErr = r.error;
-      }
-      if (signErr) { setError(signErr.message); setLoading(false); return; }
-      if (!data.session) { setError('ኢሜይልዎን ያረጋግጡ እና ከዚያ ይግቡ።'); setLoading(false); return; }
-      userId = data.user.id;
+    if (!f.data_consent) {
+      setError('እባክዎ የመረጃ አጠቃቀም ፈቃድ ሳጥኑን ይምረጡ።');
+      return;
+    }
+    if (isMinor && !f.guardian_consent) {
+      setError('ከ18 ዓመት በታች ስለሆኑ የወላጅ/አሳዳጊ ፈቃድ ያስፈልጋል።');
+      return;
     }
 
-    const code = countryCode === 'other' ? customCode.trim() : countryCode;
-    const fullPhone = `${code}${f.phone.trim().replace(/^0+/, '')}`;
-    const churchEdu = f.church_edu_sel === 'ሌላ' ? f.church_education.trim() : (f.church_edu_sel || f.church_education.trim());
-    const schoolLvl = f.school_sel === 'ሌላ' ? f.school_level.trim() : (f.school_sel || f.school_level.trim());
-    const now = new Date().toISOString();
+    setLoading(true);
 
-    const { error: insErr } = await supabase.from('members').insert({
+    let userId = existingUser?.id;
+    if (!userId) {
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: f.email.trim(),
+        password: f.password,
+      });
+      if (signUpError) {
+        setError(signUpError.message || 'አካውንት መፍጠር አልተቻለም።');
+        setLoading(false);
+        return;
+      }
+      userId = signUpData.user?.id;
+      if (!userId) {
+        setError('የተጠቃሚ መለያ ማግኘት አልተቻለም።');
+        setLoading(false);
+        return;
+      }
+    }
+
+    const cleanPhone = f.phone.trim().replace(/^0+/, '');
+    const fullPhone = f.phone.trim().startsWith('+')
+      ? f.phone.trim()
+      : `${countryCode}${cleanPhone}`;
+
+    const combinedInterests = [
+      ...selectedChips,
+      f.interests.trim(),
+    ]
+      .filter(Boolean)
+      .join('፣ ');
+
+    const nowIso = new Date().toISOString();
+    const { error: insertError } = await supabase.from('members').insert({
       id: userId,
       full_name: f.full_name.trim(),
       christian_name: f.christian_name.trim() || null,
       parish: f.parish.trim(),
       phone: fullPhone,
-      birth_year: gregBy,
-      church_education: churchEdu || null,
+      birth_year: gregBirthYear,
+      church_education: f.church_education || null,
       is_ordained: f.is_ordained,
-      school_level: schoolLvl || null,
-      employed: f.employed === '' ? null : f.employed === 'yes',
+      school_level: f.school_level || null,
+      employed: f.employed === 'yes' ? true : f.employed === 'no' ? false : null,
       work_field: f.employed === 'yes' ? f.work_field.trim() || null : null,
-      interests: f.interests.trim() || null,
+      interests: combinedInterests || null,
+      telegram: f.telegram.trim() || null,
       instagram: f.instagram.trim() || null,
       tiktok: f.tiktok.trim() || null,
-      telegram: f.telegram.trim() || null,
-      data_consent_at: now,
-      guardian_consent_at: isMinor ? now : null,
+      data_consent_at: nowIso,
+      guardian_consent_at: isMinor ? nowIso : null,
     });
 
-    if (insErr) {
-      setError('ምዝገባ አልተሳካም: ' + insErr.message);
+    if (insertError) {
+      setError(insertError.message || 'መረጃውን ማስቀመጥ አልተቻለም።');
       setLoading(false);
       return;
     }
-    router.replace('/pending');
+
+    router.push('/pending');
   }
 
+  const inputCls =
+    'w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] text-sm';
+
+  if (checkingUser) {
+    return (
+      <div className="min-h-screen bg-[#0F2042] flex items-center justify-center text-[#D4AF37] font-semibold">
+        በመጫን ላይ...
+      </div>
+    );
+  }
+
+  const months = calType === 'eth' ? ETH_MONTHS : GREG_MONTHS;
+
   return (
-    <main className="min-h-screen bg-[#F4F6FA] p-4">
-      <div className="max-w-lg mx-auto bg-white rounded-2xl shadow-lg overflow-hidden border border-[#D4AF37]/30">
-        <div className="bg-[#0F2042] text-center py-6 px-4 border-b-4 border-[#D4AF37]">
+    <main className="min-h-screen bg-[#0F2042] py-6 px-4">
+      <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-2xl border-2 border-[#D4AF37]/60 overflow-hidden">
+        <div className="bg-[#0F2042] px-6 py-5 text-center border-b-2 border-[#D4AF37]">
           <img
-            src="/logo.png"
-            alt="ውሉደ ያሬድ"
-            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            className="w-16 h-16 mx-auto mb-2 rounded-full object-cover border-2 border-[#D4AF37]"
+            src="/logo.jpeg"
+            alt="ውሉደ ያሬድ ዘ-ጃቴ"
+            className="w-16 h-16 mx-auto rounded-full object-cover border-2 border-[#D4AF37] bg-white"
           />
-          <h1 className="text-xl font-bold text-[#D4AF37]">ውሉደ ያሬድ — የአባልነት ምዝገባ</h1>
+          <h1 className="mt-2 text-xl font-bold text-[#D4AF37]">ውሉደ ያሬድ ዘ-ጃቴ — የአባልነት ምዝገባ</h1>
+          <p className="text-xs text-slate-200 mt-0.5">
+            {existingUser
+              ? `በ ${existingUser.email} ገብተዋል — እባክዎ ዝርዝር መረጃዎን ይሙሉ`
+              : 'የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል ዲያቆናት ማኅበር'}
+          </p>
         </div>
 
-        <form onSubmit={onSubmit} className="p-6 space-y-3">
-          {!oauthUser ? (
-            <>
-              <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-sm font-semibold mb-2">
-                <Link href="/login" className="text-slate-600 hover:text-[#0F2042] text-center py-2 rounded-lg">
-                  ግባ (Sign In)
-                </Link>
-                <span className="bg-[#0F2042] text-[#D4AF37] text-center py-2 rounded-lg">
-                  ተመዝገብ (Sign Up)
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={signUpWithGoogle}
-                className="w-full flex items-center justify-center gap-2 border border-slate-300 hover:bg-slate-50 rounded-xl py-2.5 text-sm font-semibold text-slate-800"
-              >
-                <span>G</span>
-                <span>በ Google ጀምር (Continue with Google)</span>
-              </button>
-
-              <h2 className="font-semibold pt-2 text-[#0F2042]">የመግቢያ መረጃ</h2>
-              <input className={input} type="email" required placeholder="ኢሜይል (ምሳሌ፦ abebe@gmail.com)" value={f.email} onChange={set('email')} />
-              <input className={input} type="password" required placeholder="የይለፍ ቃል (ቢያንስ 8 ፊደል)" value={f.password} onChange={set('password')} />
-            </>
-          ) : (
-            <div className="bg-[#0F2042]/5 border border-[#0F2042]/20 rounded-xl p-3 text-xs text-[#0F2042]">
-              ✅ በ Google ገብተዋል ({oauthUser.email}) — እባክዎ የአባልነት መረጃዎን ያሟሉ።
-            </div>
-          )}
-
-          <h2 className="font-semibold pt-2 text-[#0F2042]">የግል መረጃ</h2>
-          <input className={input} required placeholder="ሙሉ ስም (ምሳሌ፦ ሄኖክ ሀብታሙ ፍቃዱ)" value={f.full_name} onChange={set('full_name')} />
-          <input className={input} placeholder="የክርስትና ስም (ምሳሌ፦ ኃይለማርያም)" value={f.christian_name} onChange={set('christian_name')} />
-          <input className={input} required placeholder="ደብር (ምሳሌ፦ ኤጃቲ ቅድስት ኪዳነ ምሕረት)" value={f.parish} onChange={set('parish')} />
-
-          <div className="space-y-1">
-            <label className="text-xs text-slate-500">ስልክ ቁጥር (የሀገር መለያ ይምረጡ)</label>
-            <div className="flex gap-2">
-              <select
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                className="border border-slate-300 rounded-xl p-3 text-xs bg-white w-44"
-              >
-                {COUNTRY_CODES.map(([code, label]) => (
-                  <option key={code} value={code}>{label}</option>
-                ))}
-              </select>
-              {countryCode === 'other' && (
-                <input
-                  value={customCode}
-                  onChange={(e) => setCustomCode(e.target.value)}
-                  placeholder="+..."
-                  className="border border-slate-300 rounded-xl p-3 text-sm w-20"
-                />
-              )}
+        <form onSubmit={onSubmit} className="p-6 space-y-4">
+          {!existingUser && (
+            <div className="space-y-3 pb-3 border-b border-slate-200">
+              <h2 className="text-sm font-bold text-[#0F2042]">የመግቢያ መረጃ</h2>
               <input
-                className={input}
+                className={inputCls}
+                type="email"
                 required
-                type="tel"
-                placeholder="912345678"
-                value={f.phone}
-                onChange={set('phone')}
+                placeholder="ኢሜይል"
+                value={f.email}
+                onChange={set('email')}
+              />
+              <input
+                className={inputCls}
+                type="password"
+                required
+                minLength={8}
+                placeholder="የይለፍ ቃል (ቢያንስ 8 ፊደል/ቁጥር)"
+                value={f.password}
+                onChange={set('password')}
               />
             </div>
-          </div>
-
-          <div className="space-y-2 pt-1">
-            <label className="text-xs text-slate-500 block">የትውልድ ቀን (የቀን መቁጠሪያ ይምረጡ)</label>
-            <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setCalType('eth')}
-                className={`py-1.5 rounded-lg ${calType === 'eth' ? 'bg-[#0F2042] text-[#D4AF37]' : 'text-slate-600'}`}
-              >
-                በኢትዮጵያ (ዓ.ም.)
-              </button>
-              <button
-                type="button"
-                onClick={() => setCalType('greg')}
-                className={`py-1.5 rounded-lg ${calType === 'greg' ? 'bg-[#0F2042] text-[#D4AF37]' : 'text-slate-600'}`}
-              >
-                በፈረንጆች (Gregorian)
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <select className={input} required value={f.birth_year} onChange={set('birth_year')}>
-                <option value="">ዓመት</option>
-                {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
-              <select className={input} value={f.birth_month} onChange={set('birth_month')}>
-                {months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-              </select>
-              <select className={input} value={f.birth_day} onChange={set('birth_day')}>
-                {days.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <h2 className="font-semibold pt-2 text-[#0F2042]">ትምህርት</h2>
-          <select className={input} value={f.church_edu_sel} onChange={set('church_edu_sel')}>
-            <option value="">የአብነት ትምህርት ይምረጡ (አማራጭ)</option>
-            {CHURCH_EDU_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-          {f.church_edu_sel === 'ሌላ' && (
-            <input className={input} placeholder="ምሳሌ፦ ንባብ፣ ዜማ፣ ቅኔ" value={f.church_education} onChange={set('church_education')} />
           )}
 
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={f.is_ordained} onChange={set('is_ordained')} />
-            ምሥጢረ ክህነት/ዲቁና ተቀብያለሁ (በአስተዳዳሪ ይረጋገጣል)
-          </label>
-
-          <select className={input} value={f.school_sel} onChange={set('school_sel')}>
-            <option value="">ዓለማዊ ትምህርት ይምረጡ (አማራጭ)</option>
-            {SCHOOL_OPTS.map((o) => <option key={o} value={o}>{o}</option>)}
-          </select>
-          {f.school_sel === 'ሌላ' && (
-            <input className={input} placeholder="ምሳሌ፦ 12ኛ ክፍል፣ ዲግሪ" value={f.school_level} onChange={set('school_level')} />
-          )}
-
-          <h2 className="font-semibold pt-2 text-[#0F2042]">ስራ እና ፍላጎት</h2>
-          <select className={input} value={f.employed} onChange={set('employed')}>
-            <option value="">ስራ አለዎት?</option>
-            <option value="yes">አዎ</option>
-            <option value="no">አይ</option>
-          </select>
-          {f.employed === 'yes' && (
-            <input className={input} placeholder="የስራ መስክ (ምሳሌ፦ መምህር፣ ኢንጂነር፣ ነጋዴ)" value={f.work_field} onChange={set('work_field')} />
-          )}
-
-          <div className="space-y-1.5">
-            <textarea
-              className={input}
-              rows={2}
-              placeholder="ፍላጎት/ተሰጥኦ (ምሳሌ፦ መዝሙር፣ ዲዛይን፣ ሚዲያ)"
-              value={f.interests}
-              onChange={set('interests')}
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-[#0F2042]">የግል መረጃ</h2>
+            <input
+              className={inputCls}
+              required
+              placeholder="ሙሉ ስም (ከነአያት)"
+              value={f.full_name}
+              onChange={set('full_name')}
             />
-            <div className="flex flex-wrap gap-1.5">
-              {INTEREST_CHIPS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setF((p) => ({ ...p, interests: p.interests ? `${p.interests}, ${chip}` : chip }))}
-                  className="text-xs bg-slate-100 hover:bg-[#0F2042]/10 text-[#0F2042] px-2.5 py-1 rounded-full"
+            <input
+              className={inputCls}
+              placeholder="የክርስትና ስም (አማራጭ)"
+              value={f.christian_name}
+              onChange={set('christian_name')}
+            />
+            <input
+              className={inputCls}
+              required
+              placeholder="ደብር / ሰፈር"
+              value={f.parish}
+              onChange={set('parish')}
+            />
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">ስልክ ቁጥር</label>
+              <div className="flex gap-2">
+                <select
+                  className="w-44 px-2 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
                 >
-                  + {chip}
-                </button>
-              ))}
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  className={inputCls}
+                  required
+                  type="tel"
+                  placeholder="912345678"
+                  value={f.phone}
+                  onChange={set('phone')}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold text-slate-600">የትውልድ ቀን</label>
+                <div className="flex bg-slate-100 rounded-lg p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => switchCal('eth')}
+                    className={`px-2 py-0.5 rounded-md font-medium ${
+                      calType === 'eth' ? 'bg-[#0F2042] text-[#D4AF37]' : 'text-slate-600'
+                    }`}
+                  >
+                    ዓ.ም (ኢትዮጵያ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchCal('greg')}
+                    className={`px-2 py-0.5 rounded-md font-medium ${
+                      calType === 'greg' ? 'bg-[#0F2042] text-[#D4AF37]' : 'text-slate-600'
+                    }`}
+                  >
+                    Gregorian
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <select className={inputCls} value={birthYear} onChange={(e) => setBirthYear(e.target.value)}>
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>
+                      {y} {calType === 'eth' ? 'ዓ.ም' : ''}
+                    </option>
+                  ))}
+                </select>
+                <select className={inputCls} value={birthMonth} onChange={(e) => setBirthMonth(e.target.value)}>
+                  {months.map((m, i) => (
+                    <option key={m} value={i + 1}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select className={inputCls} value={birthDay} onChange={(e) => setBirthDay(e.target.value)}>
+                  {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
-          <input className={input} placeholder="Telegram (ምሳሌ፦ @username ወይም ስልክ)" value={f.telegram} onChange={set('telegram')} />
-          <input className={input} placeholder="Instagram (አማራጭ)" value={f.instagram} onChange={set('instagram')} />
-          <input className={input} placeholder="TikTok (አማራጭ)" value={f.tiktok} onChange={set('tiktok')} />
+          <div className="space-y-3 pt-2 border-t border-slate-200">
+            <h2 className="text-sm font-bold text-[#0F2042]">መንፈሳዊና ዓለማዊ ትምህርት</h2>
+            <select className={inputCls} value={f.church_education} onChange={set('church_education')}>
+              <option value="">የአብነት ትምህርት ደረጃ ይምረጡ</option>
+              {ABINET_LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}
+                </option>
+              ))}
+            </select>
 
-          <h2 className="font-semibold pt-2 text-[#0F2042]">ፈቃድ</h2>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={f.data_consent} onChange={set('data_consent')} />
-            መረጃዬ ለማህበሩ አገልግሎት እንዲቀመጥና እንዲያገለግል እፈቅዳለሁ።
-          </label>
-          {isMinor && (
-            <label className="flex items-start gap-2 text-sm bg-amber-50 border border-[#D4AF37] rounded-lg p-2">
-              <input type="checkbox" className="mt-1" checked={f.guardian_consent} onChange={set('guardian_consent')} />
-              ከ18 ዓመት በታች ስለሆንኩ ወላጄ/አሳዳጊዬ እንዲመዘገብ ፈቅደዋል።
+            <label className="flex items-center gap-2 text-sm text-slate-800 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <input
+                type="checkbox"
+                checked={f.is_ordained}
+                onChange={set('is_ordained')}
+                className="w-4 h-4 accent-[#0F2042]"
+              />
+              ምሥጢረ ክህነት / ዲቁና ተቀብያለሁ (በአስተዳዳሪ ይረጋገጣል)
             </label>
-          )}
 
-          {error && <p className="text-red-600 text-sm">{error}</p>}
+            <select className={inputCls} value={f.school_level} onChange={set('school_level')}>
+              <option value="">ዓለማዊ ትምህርት ደረጃ ይምረጡ</option>
+              {SCHOOL_LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {lvl}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-3 pt-2 border-t border-slate-200">
+            <h2 className="text-sm font-bold text-[#0F2042]">ሥራ፣ ልዩ ተሰጥኦ እና ማኅበራዊ ሚዲያ</h2>
+            <select className={inputCls} value={f.employed} onChange={set('employed')}>
+              <option value="">ሥራ አለዎት?</option>
+              <option value="yes">አዎ</option>
+              <option value="no">አይ (ተማሪ ነኝ)</option>
+            </select>
+            {f.employed === 'yes' && (
+              <input
+                className={inputCls}
+                placeholder="የሥራ መስክ (ለምሳሌ፦ ኢንጂነር፣ ነጋዴ፣ መምህር)"
+                value={f.work_field}
+                onChange={set('work_field')}
+              />
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                ልዩ ተሰጥኦ እና ፍላጎት (ይምረጡ ወይም ይጻፉ)
+              </label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {INTEREST_CHIPS.map((chip) => {
+                  const active = selectedChips.includes(chip);
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => toggleChip(chip)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium border transition ${
+                        active
+                          ? 'bg-[#0F2042] text-[#D4AF37] border-[#0F2042]'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+                      }`}
+                    >
+                      {active ? '✓ ' : '+ '}
+                      {chip}
+                    </button>
+                  );
+                })}
+              </div>
+              <textarea
+                className={inputCls}
+                rows={2}
+                placeholder="ተጨማሪ ተሰጥኦ (ለምሳሌ፦ ግራፊክስ ዲዛይን፣ ቪዲዮ ኤዲቲንግ፣ በገና...)"
+                value={f.interests}
+                onChange={set('interests')}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input className={inputCls} placeholder="Telegram (@username)" value={f.telegram} onChange={set('telegram')} />
+              <input className={inputCls} placeholder="Instagram (አማራጭ)" value={f.instagram} onChange={set('instagram')} />
+              <input className={inputCls} placeholder="TikTok (አማራጭ)" value={f.tiktok} onChange={set('tiktok')} />
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-slate-200">
+            <label className="flex items-start gap-2 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                className="mt-0.5 w-4 h-4 accent-[#0F2042]"
+                checked={f.data_consent}
+                onChange={set('data_consent')}
+              />
+              መረጃዬ ለውሉደ ያሬድ ዘ-ጃቴ ማኅበር አገልግሎት እንዲቀመጥና እንዲያገለግል እፈቅዳለሁ።
+            </label>
+            {isMinor && (
+              <label className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 w-4 h-4 accent-[#0F2042]"
+                  checked={f.guardian_consent}
+                  onChange={set('guardian_consent')}
+                />
+                ከ18 ዓመት በታች ስለሆንኩ ወላጄ/አሳዳጊዬ እንድመዘገብ ፈቅደዋል።
+              </label>
+            )}
+          </div>
+
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+              {error}
+            </div>
+          )}
 
           <button
             disabled={loading}
-            className="w-full bg-[#0F2042] hover:bg-[#162D5C] text-[#D4AF37] rounded-xl p-3 font-bold disabled:opacity-50"
+            className="w-full py-3 rounded-xl bg-[#0F2042] hover:bg-[#162d5c] text-[#D4AF37] font-bold shadow-md transition disabled:opacity-60"
           >
             {loading ? 'በመመዝገብ ላይ...' : 'ምዝገባውን አጠናቅቅ'}
           </button>
+
+          {!existingUser && (
+            <p className="text-center text-xs text-slate-500">
+              አካውንት አለዎት?{' '}
+              <Link href="/login" className="text-[#0F2042] font-semibold underline">
+                ይግቡ
+              </Link>
+            </p>
+          )}
         </form>
       </div>
     </main>
