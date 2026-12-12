@@ -1,124 +1,188 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { createClient } from '../lib/supabase/client';
 import { dateKey, ethTime, nextSunday } from '../lib/time';
 import PostFeed from '../components/PostFeed';
+
+const STAFF_ROLES = ['teacher', 'admin', 'main_admin'];
 
 export default function HomePage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [member, setMember] = useState(null);
-  const [sched, setSched] = useState(null);
-  const [sunKey, setSunKey] = useState('');
+  const [schedule, setSchedule] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    (async () => {
+    let alive = true;
+    async function load() {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { router.replace('/login'); return; }
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
 
       const { data: m } = await supabase
         .from('members')
-        .select('id, full_name, christian_name, role, status')
+        .select('*')
         .eq('id', user.id)
         .maybeSingle();
 
-      if (!m) { router.replace('/register'); return; }
-      if (m.status !== 'approved') { router.replace('/pending'); return; }
+      if (!alive) return;
+
+      if (!m) {
+        router.replace('/register');
+        return;
+      }
+      if (m.status === 'pending') {
+        router.replace('/pending');
+        return;
+      }
+      if (m.status === 'rejected') {
+        await supabase.auth.signOut();
+        router.replace('/login');
+        return;
+      }
+
       setMember(m);
 
-      const sk = dateKey(nextSunday());
-      setSunKey(sk);
-      const { data: sc } = await supabase
-        .from('schedule_changes')
+      const sunKey = dateKey(nextSunday());
+      const { data: ov } = await supabase
+        .from('schedule_overrides')
         .select('*')
-        .eq('lesson_date', sk)
+        .eq('event_date', sunKey)
         .maybeSingle();
-      setSched(sc || null);
-      setLoading(false);
-    })();
-  }, [router, supabase]);
 
-  async function logout() {
+      if (alive) {
+        setSchedule({
+          date: sunKey,
+          time: ov?.start_time ? ethTime(ov.start_time) : '8:00 (14:00)',
+          topic: ov?.topic || 'የእሁድ መደበኛ ትምህርትና መዝሙር',
+          cancelled: Boolean(ov?.is_cancelled),
+          note: ov?.note || '',
+        });
+        setLoading(false);
+      }
+    }
+    load();
+    return () => { alive = false; };
+  }, [supabase, router]);
+
+  async function signOut() {
     await supabase.auth.signOut();
-    router.replace('/login');
+    router.push('/login');
   }
 
-  if (loading || !member) return <main className="p-6 text-center text-slate-500">በመጫን ላይ...</main>;
+  if (loading || !member) {
+    return (
+      <div className="min-h-screen bg-[#0F2042] flex items-center justify-center text-[#D4AF37] font-bold">
+        ውሉደ ያሬድ ዘ-ጃቴ በመጫን ላይ...
+      </div>
+    );
+  }
 
-  const isStaff = ['teacher', 'admin', 'main_admin'].includes(member.role);
-  const lessonTime = ethTime(sched?.start_time || '14:00');
+  const isStaff = STAFF_ROLES.includes(member.role);
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] pb-24">
-      <header className="bg-[#0F2042] text-white border-b-4 border-[#D4AF37] sticky top-0 z-30 shadow-md">
-        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-slate-50 pb-20 sm:pb-8">
+      <header className="bg-[#0F2042] text-white border-b-2 border-[#D4AF37] sticky top-0 z-30 shadow-md">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/logo.png"
-              alt="ውሉደ ያሬድ"
-              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              className="w-10 h-10 rounded-full object-cover border-2 border-[#D4AF37] bg-[#0B1730]"
+              src="/logo.jpeg"
+              alt="ውሉደ ያሬድ ዘ-ጃቴ"
+              className="w-11 h-11 rounded-full object-cover border-2 border-[#D4AF37] bg-white shrink-0"
             />
-            <div>
-              <h1 className="text-lg font-bold text-[#D4AF37] leading-tight">ውሉደ ያሬድ</h1>
-              <p className="text-xs text-slate-200">ሰላም፣ {member.full_name}</p>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-[#D4AF37] truncate">
+                ውሉደ ያሬድ ዘ-ጃቴ
+              </h1>
+              <p className="text-xs text-slate-200 truncate">
+                ሰላም፣ {member.full_name}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            {member.role === 'main_admin' && (
-              <Link href="/admin/members" className="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg">
-                አባላት
+          <div className="flex items-center gap-2 shrink-0">
+            <nav className="hidden sm:flex items-center gap-2 text-xs font-semibold">
+              <Link href="/questions" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20">
+                ጥያቄና መልስ
               </Link>
-            )}
-            <button onClick={logout} className="border border-[#D4AF37]/50 text-[#D4AF37] px-3 py-1.5 rounded-lg">
+              <Link href="/quizzes" className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20">
+                ፈተናዎች
+              </Link>
+              {isStaff && (
+                <Link href="/admin/members" className="px-3 py-1.5 rounded-lg bg-[#D4AF37] text-[#0F2042]">
+                  አስተዳዳሪ
+                </Link>
+              )}
+            </nav>
+            <button
+              onClick={signOut}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#D4AF37]/60 text-[#D4AF37] hover:bg-[#D4AF37]/10"
+            >
               ውጣ
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto p-4 space-y-4">
-        <div className="bg-white border-l-4 border-[#D4AF37] rounded-xl p-3.5 shadow-sm">
-          <p className="text-sm font-bold text-[#0F2042]">
-            ቀጣይ እሁድ ({sunKey}) ትምህርት፦ <span className="text-[#B6891B]">{lessonTime}</span>
-          </p>
-          {sched?.note && <p className="text-xs text-slate-600 mt-1">{sched.note}</p>}
-        </div>
+      <main className="max-w-4xl mx-auto px-4 py-5 space-y-5">
+        {schedule && (
+          <div className="rounded-2xl bg-[#0F2042] text-white p-4 border border-[#D4AF37]/50 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-[#D4AF37]">
+                ቀጣይ የእሁድ መርሐ ግብር ({schedule.date})
+              </p>
+              <p className="text-sm font-bold mt-0.5">
+                {schedule.cancelled ? '⚠️ መርሐ ግብሩ ተሰርዟል' : `${schedule.topic} — ${schedule.time}`}
+              </p>
+              {schedule.note && <p className="text-xs text-slate-300 mt-0.5">{schedule.note}</p>}
+            </div>
+            <Link
+              href="/quizzes"
+              className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-[#D4AF37] text-[#0F2042] text-xs font-bold shrink-0"
+            >
+              የሳምንቱን ፈተና ውሰድ →
+            </Link>
+          </div>
+        )}
+
+        {isStaff && (
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/posts" className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F2042] shadow-sm">
+              + ትምህርት ጫን
+            </Link>
+            <Link href="/admin/quizzes" className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F2042] shadow-sm">
+              + ፈተና አስተዳድር
+            </Link>
+            <Link href="/admin/members" className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F2042] shadow-sm">
+              አባላት ({member.role})
+            </Link>
+            <Link href="/admin/schedule" className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F2042] shadow-sm">
+              መርሐ ግብር
+            </Link>
+            <Link href="/admin/analytics" className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-[#0F2042] shadow-sm">
+              ሪፖርት
+            </Link>
+          </div>
+        )}
 
         <PostFeed userId={member.id} />
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#0F2042] border-t-2 border-[#D4AF37] text-white">
-        <div className="max-w-2xl mx-auto flex justify-around items-center py-2 text-[11px]">
-          <Link href="/" className="flex flex-col items-center text-[#D4AF37] font-semibold">
-            <span className="text-base">🏠</span>
-            <span>ዋና ገጽ</span>
-          </Link>
-          <Link href="/quizzes" className="flex flex-col items-center text-slate-200 hover:text-[#D4AF37]">
-            <span className="text-base">📝</span>
-            <span>ፈተና</span>
-          </Link>
-          <Link href="/questions" className="flex flex-col items-center text-slate-200 hover:text-[#D4AF37]">
-            <span className="text-base">❓</span>
-            <span>ጥያቄ</span>
-          </Link>
-          {isStaff && (
-            <>
-              <Link href="/admin/posts" className="flex flex-col items-center text-slate-200 hover:text-[#D4AF37]">
-                <span className="text-base">➕</span>
-                <span>ፖስት</span>
-              </Link>
-              <Link href="/admin/analytics" className="flex flex-col items-center text-slate-200 hover:text-[#D4AF37]">
-                <span className="text-base">📊</span>
-                <span>ትንታኔ</span>
-              </Link>
-            </>
-          )}
-        </div>
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 bg-[#0F2042] border-t border-[#D4AF37]/60 text-white grid grid-cols-3 text-center py-2 z-40">
+        <Link href="/" className="text-xs font-semibold text-[#D4AF37]">
+          ዋና ገጽ
+        </Link>
+        <Link href="/questions" className="text-xs font-semibold text-slate-200">
+          ጥያቄና መልስ
+        </Link>
+        <Link href="/quizzes" className="text-xs font-semibold text-slate-200">
+          ፈተናዎች
+        </Link>
       </nav>
     </div>
   );
