@@ -6,9 +6,10 @@ on:
     paths:
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
+      - 'public/logo.jpeg'
 
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,39 +26,47 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install Capacitor & Plugins
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications @capacitor/app @capacitor/assets --no-save
+      - name: Setup Python & Pillow
+        run: python3 -m pip install --upgrade pillow
 
-      - name: Add Android Project
-        run: npx cap add android
-
-      - name: Prepare Branded Icon & Splash Assets
+      - name: Generate App Icon & Splash Assets
         run: |
-          python3 -m pip install --quiet pillow
           python3 - << 'EOF'
+          from PIL import Image, ImageDraw
           import os
-          from PIL import Image
 
           os.makedirs("assets", exist_ok=True)
           logo = Image.open("public/logo.jpeg").convert("RGBA")
+          navy = (15, 32, 66, 255)
 
-          # 1024x1024 App Icon on Deep Navy background
-          icon = Image.new("RGBA", (1024, 1024), (15, 32, 66, 255))
-          l_icon = logo.resize((820, 820), Image.Resampling.LANCZOS)
-          icon.paste(l_icon, (102, 102), l_icon)
+          logo_680 = logo.resize((680, 680), Image.LANCZOS)
+          mask_680 = Image.new("L", (680, 680), 0)
+          ImageDraw.Draw(mask_680).ellipse((0, 0, 680, 680), fill=255)
+
+          icon = Image.new("RGBA", (1024, 1024), navy)
+          icon.paste(logo_680, (172, 172), mask_680)
           icon.save("assets/icon-only.png")
 
-          # 2732x2732 Splash Screen on Deep Navy background
-          splash = Image.new("RGBA", (2732, 2732), (15, 32, 66, 255))
-          l_splash = logo.resize((720, 720), Image.Resampling.LANCZOS)
-          pos = ((2732 - 720) // 2, (2732 - 720) // 2)
-          splash.paste(l_splash, pos, l_splash)
+          fg = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+          fg.paste(logo_680, (172, 172), mask_680)
+          fg.save("assets/icon-foreground.png")
+
+          Image.new("RGBA", (1024, 1024), navy).save("assets/icon-background.png")
+
+          splash = Image.new("RGBA", (2732, 2732), navy)
+          sp_logo = logo.resize((720, 720), Image.LANCZOS)
+          sp_mask = Image.new("L", (720, 720), 0)
+          ImageDraw.Draw(sp_mask).ellipse((0, 0, 720, 720), fill=255)
+          splash.paste(sp_logo, (1006, 1006), sp_mask)
           splash.save("assets/splash.png")
           EOF
-          npx @capacitor/assets generate --android
 
-      - name: Sync Android Project
-        run: npx cap sync android
+      - name: Install Capacitor CLI & Add Android
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
+          npx cap add android
+          npx @capacitor/assets generate --android
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
@@ -65,7 +74,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: wulude-yared-ze-jate-apk
