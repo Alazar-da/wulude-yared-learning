@@ -87,6 +87,9 @@ export default function AdminMembersPage() {
   async function updateMember(id, patch) {
     setErr('');
     setMsg('');
+    if (patch.status === 'rejected') {
+      if (!confirm('ይህን አባል ውድቅ ለማድረግ (ለጊዜው ለማገድ) እርግጠኛ ነዎት?')) return;
+    }
     const { error } = await supabase.from('members').update(patch).eq('id', id);
     if (error) {
       setErr(error.message || 'ማዘመን አልተቻለም (main_admin ፈቃድ ሊያስፈልግ ይችላል)።');
@@ -144,7 +147,7 @@ export default function AdminMembersPage() {
           {[
             { key: 'pending', label: `⏳ የሚጠብቁ (${pendingCount})` },
             { key: 'approved', label: '✅ የጸደቁ' },
-            { key: 'rejected', label: '❌ ውድቅ' },
+            { key: 'rejected', label: '🚫 የታገዱ/ውድቅ' },
             { key: 'all', label: 'ሁሉም' },
           ].map((t) => (
             <button
@@ -205,37 +208,57 @@ export default function AdminMembersPage() {
                   </div>
 
                   {isExpanded && (
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div><span className="text-slate-500">የክርስትና ስም:</span> <b>{m.christian_name || '—'}</b></div>
-                      <div><span className="text-slate-500">ደብር:</span> <b>{m.parish || '—'}</b></div>
-                      <div><span className="text-slate-500">ሰፈር:</span> <b>{m.sefer || '—'}</b></div>
-                      <div><span className="text-slate-500">ዲቁና/ክህነት:</span> <b>{m.is_ordained ? 'አዎ' : 'የለም'}</b></div>
-                      <div>
-                        <span className="text-slate-500">ሁኔታ:</span>{' '}
-                        <b>
-                          {m.status_type === 'worker' || m.employed
-                            ? `ሠራተኛ (${m.work_field || '—'})`
-                            : `ተማሪ (${m.school_level || '—'})`}
-                        </b>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div><span className="text-slate-500">የክርስትና ስም:</span> <b>{m.christian_name || '—'}</b></div>
+                        <div><span className="text-slate-500">ደብር:</span> <b>{m.parish || '—'}</b></div>
+                        <div><span className="text-slate-500">ሰፈር:</span> <b>{m.sefer || '—'}</b></div>
+                        <div><span className="text-slate-500">ዲቁና/ክህነት:</span> <b>{m.is_ordained ? 'አዎ' : 'የለም'}</b></div>
+                        <div>
+                          <span className="text-slate-500">ሁኔታ:</span>{' '}
+                          <b>
+                            {m.status_type === 'worker' || m.employed
+                              ? `ሠራተኛ (${m.work_field || '—'})`
+                              : `ተማሪ (${m.school_level || '—'})`}
+                          </b>
+                        </div>
+                        <div><span className="text-slate-500">ልዩ ተሰጥኦ:</span> <b>{m.talent || m.interests || '—'}</b></div>
+                        <div><span className="text-slate-500">የአብነት ቤት:</span> <b>{m.abinet_school || '—'}</b></div>
+                        <div><span className="text-slate-500">የተመዘገበበት ቀን:</span> <b>{formatEthiopianDate(m.created_at, false)}</b></div>
                       </div>
-                      <div><span className="text-slate-500">ልዩ ተሰጥኦ:</span> <b>{m.talent || m.interests || '—'}</b></div>
-                      <div><span className="text-slate-500">የአብነት ቤት:</span> <b>{m.abinet_school || '—'}</b></div>
-                      <div><span className="text-slate-500">የተመዘገበበት ቀን:</span> <b>{formatEthiopianDate(m.created_at, false)}</b></div>
+
+                      {/* የጸደቀ አባልን በስህተት እንዳይነካ ውድቅ/ማገጃ በዝርዝር ውስጥ ብቻ */}
+                      {m.status === 'approved' && m.id !== me?.id && (
+                        <div className="pt-2 border-t border-slate-200 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => updateMember(m.id, { status: 'rejected' })}
+                            className="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold"
+                          >
+                            🚫 ለጊዜው አግድ / ውድቅ አድርግ
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
                     <div className="flex gap-2">
-                      {m.status !== 'approved' && (
+                      {m.status !== 'approved' ? (
                         <button
                           type="button"
                           onClick={() => updateMember(m.id, { status: 'approved' })}
                           className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow"
                         >
-                          ✅ አጽድቅ
+                          ✅ {m.status === 'rejected' ? 'መልሰህ አጽድቅ' : 'አጽድቅ'}
                         </button>
+                      ) : (
+                        <span className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-bold border border-emerald-200">
+                          ✅ የጸደቀ አባል
+                        </span>
                       )}
-                      {m.status !== 'rejected' && (
+
+                      {m.status === 'pending' && (
                         <button
                           type="button"
                           onClick={() => updateMember(m.id, { status: 'rejected' })}
