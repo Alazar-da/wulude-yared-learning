@@ -124,7 +124,7 @@ export default function HomePage() {
   const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(member?.role);
   const sundayIso = nextSchedule?.lesson_date || getNextSundayIso();
   const ethSundayDate = formatEthiopianDate(sundayIso, true);
-  const ethSundayTime = formatEthiopianTime(nextSchedule?.start_time || '07:30:00');
+  const ethSundayTime = formatEthiopianTime(nextSchedule?.start_time || '14:00:00');
 
   return (
     <div
@@ -137,7 +137,6 @@ export default function HomePage() {
         backgroundPosition: '0 0, 14px 14px',
       }}
     >
-      {/* Top Brand Header */}
       <header className="bg-[#0F2042] text-white border-b-2 border-[#D4AF37] shadow">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -166,7 +165,6 @@ export default function HomePage() {
       </header>
 
       <main className="max-w-3xl mx-auto p-4 space-y-4">
-        {/* ለአስተዳዳሪ፡ አዲስ ማጽደቂያ ማሳወቂያ */}
         {isStaff && pendingCount > 0 && (
           <Link
             href="/admin/members"
@@ -191,14 +189,12 @@ export default function HomePage() {
           </Link>
         )}
 
-        {/* ገና ላልጸደቀ አባል ማሳወቂያ */}
         {member?.status === 'pending' && (
           <div className="rounded-2xl bg-[#0F2042]/5 border border-[#D4AF37] p-3 text-xs text-[#0F2042]">
             ⏳ <b>አካውንትዎ በአስተዳዳሪ እየታየ ነው፦</b> አሁን ዋና ገጽ፣ መርሐ ግብር እና መወያያ መጠቀም ይችላሉ፤ ሲጸድቅልዎ ሙሉ ፈተናዎች ይከፈታሉ።
           </div>
         )}
 
-        {/* የቀጣይ እሁድ መርሐ ግብር (በኢትዮጵያ አቆጣጠር) */}
         <Link
           href="/schedule"
           className="block rounded-2xl bg-white border-2 border-[#0F2042]/15 p-3.5 shadow-sm hover:border-[#D4AF37] transition"
@@ -223,7 +219,6 @@ export default function HomePage() {
           </div>
         </Link>
 
-        {/* ራሱ የሚዞር ፖስተር እና የልጥፎች ዝርዝር */}
         <PostFeed
           posts={posts}
           isStaff={isStaff}
