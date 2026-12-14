@@ -6,11 +6,45 @@ import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
 
 const KINDS = [
-  { key: 'poster', label: '📢 ፖስተር (Auto-Slide)', desc: 'ከላይ ራሱ የሚዞር ፖስተር' },
-  { key: 'photo', label: '🖼️ ፎቶ', desc: 'ምስል እና መግለጫ' },
+  { key: 'poster', label: '📢 ፖስተር (Auto-Slide)', desc: 'ከላይ ራሱ የሚዞር ባነር (16:9)' },
+  { key: 'photo', label: '🖼️ ፎቶ / PDF', desc: 'ምስል ወይም የሚነበብ PDF' },
   { key: 'audio', label: '🎧 የድምፅ ትምህርት', desc: 'ድምፅ + አማራጭ ከቨር ፎቶ' },
   { key: 'text', label: '📝 ጽሑፍ ብቻ', desc: 'መልዕክት ወይም ማስታወቂያ' },
 ];
+
+async function compressImageIfNeeded(file) {
+  if (!file || !file.type?.startsWith('image/')) return file;
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxDim = 1280;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const r = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * r);
+        height = Math.round(height * r);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          resolve(blob || file);
+        },
+        'image/jpeg',
+        0.78
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
 
 export default function AdminPostsPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -50,12 +84,15 @@ export default function AdminPostsPage() {
   }, [supabase, router]);
 
   async function uploadToMedia(file, folder) {
-    const ext = file.name.split('.').pop() || 'bin';
-    const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
-    const path = `${folder}/${safeName}`;
+    const isImg = file.type?.startsWith('image/');
+    const payload = isImg ? await compressImageIfNeeded(file) : file;
+    const ext = isImg ? 'jpg' : file.name.split('.').pop() || 'bin';
+    const contentType = isImg ? 'image/jpeg' : file.type || 'application/octet-stream';
+    const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
     const { error } = await supabase.storage
       .from('media')
-      .upload(path, file, { upsert: false, contentType: file.type || undefined });
+      .upload(path, payload, { upsert: false, contentType });
     if (error) throw error;
     return path;
   }
@@ -74,7 +111,7 @@ export default function AdminPostsPage() {
       setErr(
         kind === 'audio'
           ? 'እባክዎ የድምፅ ፋይል (MP3/M4A) ይምረጡ።'
-          : 'እባክዎ ፎቶ ወይም ፖስተር ምስል ይምረጡ።'
+          : 'እባክዎ ፎቶ፣ ፖስተር ወይም PDF ይምረጡ።'
       );
       return;
     }
@@ -110,7 +147,7 @@ export default function AdminPostsPage() {
       setCoverFile(null);
       setMsg('ልጥፉ (ከፋይሉ ጋር) በትክክል ተለቋል!');
     } catch (error) {
-      setErr(error?.message || 'ልጥፉን መልቀቅ አልተቻለም።');
+      setErr(error?.message || 'ልጥፉን መልቀቅ አልተቻለም። ኢንተርኔትዎን ያረጋግጡ።');
     } finally {
       setSubmitting(false);
     }
@@ -120,7 +157,7 @@ export default function AdminPostsPage() {
     <div className="min-h-screen bg-[#f6f4ee] pb-24">
       <PageHeader
         title="አዲስ ልጥፍ / ትምህርት መልቀቂያ"
-        subtitle="ፖስተር፣ ፎቶ፣ የድምፅ ትምህርት ወይም ጽሑፍ"
+        subtitle="ፖስተር፣ ፎቶ/PDF፣ የድምፅ ትምህርት ወይም ጽሑፍ"
         fallbackHref="/admin"
       />
 
@@ -140,7 +177,6 @@ export default function AdminPostsPage() {
             </div>
           )}
 
-          {/* ግልጽ መስመር ያላቸው የልጥፍ ዓይነት አማራጮች */}
           <div>
             <label className="block text-sm font-bold text-[#0F2042] mb-2">
               1. የልጥፍ ዓይነት ይምረጡ *
@@ -205,21 +241,30 @@ export default function AdminPostsPage() {
             />
           </div>
 
-          {/* የፋይል መስቀያ ሳጥን */}
           {kind !== 'text' && (
             <div className="p-4 rounded-xl border-2 border-dashed border-[#0F2042]/40 bg-slate-50 space-y-3">
               <label className="block text-sm font-bold text-[#0F2042]">
-                {kind === 'audio' ? '🎧 የድምፅ ፋይል ይምረጡ (MP3 / M4A) *' : '🖼️ ፎቶ / ፖስተር ይምረጡ *'}
+                {kind === 'audio'
+                  ? '🎧 የድምፅ ፋይል ይምረጡ (MP3 / M4A) *'
+                  : kind === 'poster'
+                  ? '📢 የፖስተር ምስል ይምረጡ *'
+                  : '🖼️ ፎቶ ወይም PDF ይምረጡ *'}
               </label>
               <input
                 type="file"
-                accept={kind === 'audio' ? 'audio/*' : 'image/*'}
+                accept={
+                  kind === 'audio'
+                    ? 'audio/*'
+                    : kind === 'poster'
+                    ? 'image/*'
+                    : 'image/*,.pdf'
+                }
                 onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
                 className="block w-full text-sm text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#0F2042] file:text-[#D4AF37] file:font-bold"
               />
               {mediaFile && (
                 <p className="text-xs font-semibold text-emerald-700">
-                  ✅ የተመረጠ ፋይል፡ {mediaFile.name} ({Math.round(mediaFile.size / 1024)} KB)
+                  ✅ የተመረጠ ፋይል፡ {mediaFile.name}
                 </p>
               )}
 
@@ -242,42 +287,53 @@ export default function AdminPostsPage() {
             </div>
           )}
 
-          {/* ተመልካች እና ማውረድ ፍቃድ */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                ለማን ይታይ?
-              </label>
-              <select
-                value={audience}
-                onChange={(e) => setAudience(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-sm"
-              >
-                <option value="all">ለሁሉም አባላት</option>
-                <option value="ordained">ዲቁና/ክህነት ላላቸው ብቻ</option>
-                <option value="not_ordained">ዲቁና ለሌላቸው ብቻ</option>
-              </select>
-            </div>
-
-            <div className="flex items-center">
-              <label className="w-full flex items-center justify-between p-3 rounded-xl border-2 border-slate-300 bg-slate-50 cursor-pointer">
-                <div>
-                  <span className="text-xs font-bold text-[#0F2042] block">
-                    ⬇️ ማውረድ / Offline ይፈቀድ?
-                  </span>
-                  <span className="text-[10px] text-slate-500">
-                    {allowDownload ? 'ON — አባላት ማውረድ ይችላሉ' : 'OFF — በአፑ ውስጥ ብቻ'}
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={allowDownload}
-                  onChange={(e) => setAllowDownload(e.target.checked)}
-                  className="w-5 h-5 accent-[#0F2042]"
-                />
-              </label>
-            </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              ለማን ይታይ?
+            </label>
+            <select
+              value={audience}
+              onChange={(e) => setAudience(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-sm"
+            >
+              <option value="all">ለሁሉም አባላት</option>
+              <option value="ordained">ዲቁና/ክህነት ላላቸው ብቻ</option>
+              <option value="not_ordained">ዲቁና ለሌላቸው ብቻ</option>
+            </select>
           </div>
+
+          {/* ግልጽ የማውረድ ON/OFF ቁልፍ */}
+          <button
+            type="button"
+            onClick={() => setAllowDownload((v) => !v)}
+            className={`w-full p-3.5 rounded-xl border-2 text-left flex items-center justify-between gap-3 transition ${
+              allowDownload
+                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                : 'bg-slate-50 border-slate-300 text-slate-800'
+            }`}
+          >
+            <div>
+              <span className="text-sm font-bold block">
+                {allowDownload
+                  ? '✅ ማውረድ / Offline ተፈቅዷል (ON)'
+                  : '🔒 በአፑ ውስጥ ብቻ (ማውረድ OFF)'}
+              </span>
+              <span className="text-xs opacity-80">
+                {allowDownload
+                  ? 'አባላት ይህን ፋይል ወደ ስልካቸው ማውረድ እና ያለ ኢንተርኔት መስማት ይችላሉ'
+                  : 'አባላት ማውረድ አይችሉም — በመተግበሪያው ውስጥ ብቻ ይመለከታሉ/ያዳምጣሉ'}
+              </span>
+            </div>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${
+                allowDownload
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-300 text-slate-800'
+              }`}
+            >
+              {allowDownload ? 'ON' : 'OFF'}
+            </span>
+          </button>
 
           <button
             type="submit"
