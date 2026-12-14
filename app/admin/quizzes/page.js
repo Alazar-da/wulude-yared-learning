@@ -1,293 +1,382 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabase/client';
+import BottomNav from '../../../components/BottomNav';
 
-const AI_PROMPT = `ከዚህ ትምህርት 5 የምርጫ ጥያቄዎችን (MCQ) በአማርኛ አውጣ። ውጤቱን በዚህ JSON ቅርጽ ብቻ ስጠኝ:
-[
-  {
-    "question": "ጥያቄው...",
-    "options": ["ሀ. ...", "ለ. ...", "ሐ. ...", "መ. ..."],
-    "correct_index": 0,
-    "explanation": "አጭር ማብራሪያ..."
-  }
-]`;
+const STAFF_ROLES = ['teacher', 'admin', 'main_admin'];
+
+const emptyMcq = () => ({
+  question_type: 'mcq',
+  question_text: '',
+  options: ['', '', '', ''],
+  correct_index: 0,
+  correct_text: '',
+  explanation: '',
+});
 
 export default function AdminQuizzesPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [userId, setUserId] = useState(null);
-  const [quizzes, setQuizzes] = useState([]);
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
 
+  const [userId, setUserId] = useState(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [postId, setPostId] = useState('');
-  const [jsonText, setJsonText] = useState('');
-  const [manualQuestions, setManualQuestions] = useState([
-    { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '' },
-  ]);
+  const [questions, setQuestions] = useState([emptyMcq()]);
+  const [jsonInput, setJsonInput] = useState('');
+  const [quizzes, setQuizzes] = useState([]);
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  async function loadAll() {
-    setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { router.replace('/login'); return; }
-    setUserId(user.id);
+  async function loadQuizzes() {
+    const { data } = await supabase
+      .from('quizzes')
+      .select('id, title, is_published, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (data) setQuizzes(data);
+  }
 
-    const { data: me } = await supabase.from('members').select('status, role').eq('id', user.id).single();
-    if (!me || me.status !== 'approved' || !['teacher', 'admin', 'main_admin'].includes(me.role)) {
-      router.replace('/');
-      return;
+  useEffect(() => {
+    async function init() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+      const { data: m } = await supabase
+        .from('members')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!m || !STAFF_ROLES.includes(m.role)) {
+        router.replace('/');
+        return;
+      }
+      setUserId(user.id);
+      loadQuizzes();
     }
+    init();
+  }, [supabase, router]);
 
-    const [{ data: qz }, { data: ps }] = await Promise.all([
-      supabase.from('quizzes').select('id, title, published, created_at').order('created_at', { ascending: false }),
-      supabase.from('posts').select('id, title').order('created_at', { ascending: false }).limit(20),
-    ]);
-    setQuizzes(qz || []);
-    setPosts(ps || []);
-    setLoading(false);
-  }
-
-  useEffect(() => { loadAll(); }, []);
-
-  function importFromJson() {
-    setErr('');
-    try {
-      const cleaned = jsonText.replace(/```json|```/g, '').trim();
-      const parsed = JSON.parse(cleaned);
-      if (!Array.isArray(parsed) || !parsed.length) throw new Error();
-      const normalized = parsed.map((q) => ({
-        question: String(q.question || ''),
-        options: Array.isArray(q.options) ? q.options.slice(0, 4).map(String) : ['', '', '', ''],
-        correct_index: Number(q.correct_index) || 0,
-        explanation: String(q.explanation || ''),
-      }));
-      setManualQuestions(normalized);
-      setMsg(`${normalized.length} ጥያቄዎች ከ AI JSON ገብተዋል! ከታች አረጋግጠህ አስቀምጥ።`);
-    } catch {
-      setErr('JSON ትክክል አይደለም። ከ AI የመጣውን [...] ክፍል ብቻ ገልብጠው።');
-    }
-  }
-
-  function addEmptyQuestion() {
-    setManualQuestions((prev) => [
-      ...prev,
-      { question: '', options: ['', '', '', ''], correct_index: 0, explanation: '' },
-    ]);
-  }
-
-  function updateQ(idx, field, val) {
-    setManualQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, [field]: val } : q)));
-  }
-
-  function updateOpt(qIdx, oIdx, val) {
-    setManualQuestions((prev) =>
-      prev.map((q, i) =>
-        i === qIdx ? { ...q, options: q.options.map((o, j) => (j === oIdx ? val : o)) } : q
-      )
+  function updateQ(idx, patch) {
+    setQuestions((prev) =>
+      prev.map((q, i) => (i === idx ? { ...q, ...patch } : q))
     );
   }
 
-  async function saveQuiz(e) {
+  function changeType(idx, type) {
+    if (type === 'tf') {
+      updateQ(idx, {
+        question_type: 'tf',
+        options: ['እውነት', 'ሐሰት'],
+        correct_index: 0,
+      });
+    } else if (type === 'short') {
+      updateQ(idx, {
+        question_type: 'short',
+        options: [],
+        correct_index: 0,
+      });
+    } else {
+      updateQ(idx, {
+        question_type: 'mcq',
+        options: ['', '', '', ''],
+        correct_index: 0,
+      });
+    }
+  }
+
+  function importJson() {
+    setErr('');
+    try {
+      const parsed = JSON.parse(jsonInput);
+      const list = Array.isArray(parsed) ? parsed : parsed.questions || [];
+      if (!list.length) throw new Error('ጥያቄ አልተገኘም።');
+      const mapped = list.map((q) => ({
+        question_type: q.question_type || 'mcq',
+        question_text: q.question_text || q.question || '',
+        options:
+          q.question_type === 'tf'
+            ? ['እውነት', 'ሐሰት']
+            : q.question_type === 'short'
+            ? []
+            : q.options || ['', '', '', ''],
+        correct_index: Number(q.correct_index ?? 0),
+        correct_text: q.correct_text || '',
+        explanation: q.explanation || '',
+      }));
+      setQuestions(mapped);
+      setMsg(`${mapped.length} ጥያቄዎች ከJSON ገብተዋል!`);
+    } catch {
+      setErr('JSON ትክክል አይደለም። እባክዎ ቅርጹን ያረጋግጡ።');
+    }
+  }
+
+  async function onSubmit(e) {
     e.preventDefault();
     setErr('');
     setMsg('');
-    const validQs = manualQuestions.filter((q) => q.question.trim() && q.options.some((o) => o.trim()));
-    if (!title.trim() || !validQs.length) {
-      setErr('ርዕስ እና ቢያንስ አንድ የተሟላ ጥያቄ ያስገቡ።');
+    if (!title.trim()) {
+      setErr('እባክዎ የፈተናውን ርዕስ ያስገቡ።');
       return;
     }
+
     setSaving(true);
-    const { data: quiz, error: qErr } = await supabase
-      .from('quizzes')
-      .insert({
-        title: title.trim(),
-        description: description.trim() || null,
-        post_id: postId || null,
-        published: true,
-        created_by: userId,
-      })
-      .select('id')
-      .single();
+    try {
+      const { data: quiz, error: qErr } = await supabase
+        .from('quizzes')
+        .insert({
+          title: title.trim(),
+          description: description.trim() || null,
+          created_by: userId,
+          is_published: true,
+        })
+        .select('id')
+        .single();
 
-    if (qErr || !quiz) {
-      setErr('ፈተናውን መፍጠር አልተቻለም።');
-      setSaving(false);
-      return;
-    }
+      if (qErr) throw qErr;
 
-    const rows = validQs.map((q, idx) => ({
-      quiz_id: quiz.id,
-      question: q.question.trim(),
-      options: q.options.map((o) => o.trim()).filter(Boolean),
-      correct_index: q.correct_index,
-      explanation: q.explanation.trim() || null,
-      sort_order: idx,
-    }));
+      const rows = questions
+        .filter((q) => q.question_text.trim())
+        .map((q, idx) => ({
+          quiz_id: quiz.id,
+          order_index: idx + 1,
+          question_type: q.question_type,
+          question_text: q.question_text.trim(),
+          options:
+            q.question_type === 'tf'
+              ? ['እውነት', 'ሐሰት']
+              : q.question_type === 'short'
+              ? []
+              : q.options.map((o) => o.trim()),
+          correct_index: q.question_type === 'short' ? 0 : Number(q.correct_index || 0),
+          correct_text: q.question_type === 'short' ? q.correct_text.trim() || null : null,
+          explanation: q.explanation.trim() || null,
+        }));
 
-    const { error: iErr } = await supabase.from('quiz_questions').insert(rows);
-    if (iErr) {
-      setErr('ጥያቄዎቹን ማስቀመጥ አልተቻለም።');
-    } else {
-      setMsg('ፈተናው በተሳካ ሁኔታ ተለቋል!');
+      if (rows.length) {
+        const { error: insErr } = await supabase.from('quiz_questions').insert(rows);
+        if (insErr) throw insErr;
+      }
+
       setTitle('');
       setDescription('');
-      setPostId('');
-      setJsonText('');
-      setManualQuestions([{ question: '', options: ['', '', '', ''], correct_index: 0, explanation: '' }]);
-      loadAll();
+      setQuestions([emptyMcq()]);
+      setJsonInput('');
+      setMsg('ፈተናው በትክክል ተለቋል!');
+      await loadQuizzes();
+    } catch (error) {
+      setErr(error.message || 'ፈተናውን ማስቀመጥ አልተቻለም።');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-  }
-
-  async function togglePublish(qz) {
-    await supabase.from('quizzes').update({ published: !qz.published }).eq('id', qz.id);
-    loadAll();
   }
 
   async function deleteQuiz(id) {
-    if (!confirm('ይህን ፈተና መሰረዝ ይፈልጋሉ?')) return;
     await supabase.from('quizzes').delete().eq('id', id);
-    loadAll();
+    await loadQuizzes();
   }
 
-  if (loading) return <main className="p-6 text-center text-gray-500">በመጫን ላይ...</main>;
+  const inputCls =
+    'w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]';
 
   return (
-    <main className="max-w-xl mx-auto p-4 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-amber-900">ፈተና ማዘጋጃ (Admin)</h1>
-        <div className="flex gap-3">
-          <Link href="/quizzes" className="text-sm text-amber-800 underline">ፈተናዎች</Link>
-          <Link href="/" className="text-sm text-amber-800 underline">← ዋና ገጽ</Link>
-        </div>
-      </div>
-
-      <section className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-amber-900">🤖 ከ AI ጥያቄ በፍጥነት ማስገቢያ</h2>
+    <div className="min-h-screen bg-slate-50 pb-24">
+      <header className="bg-[#0F2042] text-white border-b-2 border-[#D4AF37] sticky top-0 z-30">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <button
             type="button"
-            onClick={() => { navigator.clipboard.writeText(AI_PROMPT); setMsg('AI Prompt ተቀድቷል!'); }}
-            className="text-xs bg-amber-800 text-white px-2.5 py-1 rounded-lg"
+            onClick={() => router.back()}
+            className="px-2.5 py-1 rounded-lg bg-white/10 text-[#D4AF37] font-bold text-sm"
           >
-            Prompt ቅዳ
+            ←
           </button>
+          <h1 className="text-base font-bold text-[#D4AF37]">ፈተና አዘጋጅ (MCQ · እውነት/ሐሰት · አጭር መልስ)</h1>
         </div>
-        <textarea
-          rows={3}
-          value={jsonText}
-          onChange={(e) => setJsonText(e.target.value)}
-          placeholder="ከ Gemini/ChatGPT የመጣውን JSON [...] እዚህ ገልብጠው ያስገቡ..."
-          className="w-full border border-amber-300 rounded-lg p-2 text-xs bg-white"
-        />
-        <button
-          type="button"
-          onClick={importFromJson}
-          className="bg-amber-700 text-white text-xs px-3 py-1.5 rounded-lg"
-        >
-          ጥያቄዎችን ከ JSON አምጣ
-        </button>
-      </section>
+      </header>
 
-      <form onSubmit={saveQuiz} className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 space-y-4">
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="የፈተናው ርዕስ (ለምሳሌ፦ የእሁድ ትምህርት ፈተና)"
-          className="w-full border rounded-lg px-3 py-2 text-sm"
-        />
-        <input
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="አጭር መግለጫ (አማራጭ)"
-          className="w-full border rounded-lg px-3 py-2 text-sm"
-        />
-        <select value={postId} onChange={(e) => setPostId(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm">
-          <option value="">ከትምህርት ፖስት ጋር አያይዝ (አማራጭ)</option>
-          {posts.map((p) => (
-            <option key={p.id} value={p.id}>{p.title}</option>
-          ))}
-        </select>
+      <main className="max-w-3xl mx-auto px-4 py-5 space-y-6">
+        <form onSubmit={onSubmit} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <input
+            className={inputCls}
+            required
+            placeholder="የፈተናው ርዕስ (ለምሳሌ፦ የሳምንቱ የቅኔ ፈተና)"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input
+            className={inputCls}
+            placeholder="አጭር መግለጫ (አማራጭ)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
 
-        <div className="space-y-4">
-          {manualQuestions.map((q, qi) => (
-            <div key={qi} className="border border-gray-200 rounded-lg p-3 space-y-2 bg-gray-50">
-              <input
-                value={q.question}
-                onChange={(e) => updateQ(qi, 'question', e.target.value)}
-                placeholder={`ጥያቄ ${qi + 1}`}
-                className="w-full border rounded px-2.5 py-1.5 text-sm bg-white"
-              />
-              <div className="grid grid-cols-1 gap-1.5">
-                {q.options.map((opt, oi) => (
-                  <div key={oi} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`correct-${qi}`}
-                      checked={q.correct_index === oi}
-                      onChange={() => updateQ(qi, 'correct_index', oi)}
-                    />
-                    <input
-                      value={opt}
-                      onChange={(e) => updateOpt(qi, oi, e.target.value)}
-                      placeholder={`ምርጫ ${oi + 1}`}
-                      className="flex-1 border rounded px-2.5 py-1 text-xs bg-white"
-                    />
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <p className="text-xs font-bold text-[#0F2042]">በJSON በፍጥነት አስገባ (አማራጭ)</p>
+            <textarea
+              className={inputCls}
+              rows={2}
+              placeholder='[{"question_type":"mcq","question_text":"...","options":["ሀ","ለ","ሐ","መ"],"correct_index":0,"explanation":"..."}]'
+              value={jsonInput}
+              onChange={(e) => setJsonInput(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={importJson}
+              className="px-3 py-1.5 rounded-lg bg-[#0F2042] text-[#D4AF37] text-xs font-bold"
+            >
+              ከJSON አምጣ
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {questions.map((q, idx) => (
+              <div key={idx} className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#0F2042]">ጥያቄ {idx + 1}</span>
+                  <div className="flex items-center gap-2">
+                    <select
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-[#0F2042]"
+                      value={q.question_type}
+                      onChange={(e) => changeType(idx, e.target.value)}
+                    >
+                      <option value="mcq">ምርጫ (4 አማራጭ)</option>
+                      <option value="tf">እውነት / ሐሰት</option>
+                      <option value="short">አጭር መልስ / ማብራሪያ</option>
+                    </select>
+                    {questions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-xs text-red-600 font-semibold"
+                      >
+                        አጥፋ
+                      </button>
+                    )}
                   </div>
-                ))}
+                </div>
+
+                <textarea
+                  className={inputCls}
+                  rows={2}
+                  required
+                  placeholder="ጥያቄውን እዚህ ይጻፉ..."
+                  value={q.question_text}
+                  onChange={(e) => updateQ(idx, { question_text: e.target.value })}
+                />
+
+                {q.question_type === 'mcq' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {q.options.map((opt, oi) => (
+                      <div key={oi} className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name={`correct-${idx}`}
+                          checked={q.correct_index === oi}
+                          onChange={() => updateQ(idx, { correct_index: oi })}
+                          className="accent-[#0F2042]"
+                        />
+                        <input
+                          className={inputCls}
+                          required
+                          placeholder={`ምርጫ ${oi + 1}`}
+                          value={opt}
+                          onChange={(e) => {
+                            const nextOpts = [...q.options];
+                            nextOpts[oi] = e.target.value;
+                            updateQ(idx, { options: nextOpts });
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {q.question_type === 'tf' && (
+                  <div className="flex gap-4 text-sm font-semibold text-[#0F2042]">
+                    {['እውነት', 'ሐሰት'].map((label, oi) => (
+                      <label key={label} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name={`tf-${idx}`}
+                          checked={q.correct_index === oi}
+                          onChange={() => updateQ(idx, { correct_index: oi })}
+                          className="accent-[#0F2042]"
+                        />
+                        {label} (ትክክለኛ መልስ)
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {q.question_type === 'short' && (
+                  <input
+                    className={inputCls}
+                    placeholder="ትክክለኛው አጭር መልስ (አማራጭ — ባዶ ከተተወ ለማብራሪያ ጥያቄ ይሆናል)"
+                    value={q.correct_text}
+                    onChange={(e) => updateQ(idx, { correct_text: e.target.value })}
+                  />
+                )}
+
+                <input
+                  className={inputCls}
+                  placeholder="የመልሱ ማብራሪያ (ተማሪው ከመለሰ በኋላ የሚታየው)"
+                  value={q.explanation}
+                  onChange={(e) => updateQ(idx, { explanation: e.target.value })}
+                />
               </div>
-              <input
-                value={q.explanation}
-                onChange={(e) => updateQ(qi, 'explanation', e.target.value)}
-                placeholder="ማብራሪያ (አማራጭ)"
-                className="w-full border rounded px-2.5 py-1 text-xs bg-white"
-              />
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        <button type="button" onClick={addEmptyQuestion} className="text-xs text-amber-800 underline">
-          + ሌላ ጥያቄ ጨምር
-        </button>
+          <button
+            type="button"
+            onClick={() => setQuestions((prev) => [...prev, emptyMcq()])}
+            className="w-full py-2 rounded-xl border-2 border-dashed border-[#0F2042]/30 text-[#0F2042] text-xs font-bold"
+          >
+            + ሌላ ጥያቄ ጨምር
+          </button>
 
-        {err && <p className="text-red-600 text-xs">{err}</p>}
-        {msg && <p className="text-green-700 text-xs">{msg}</p>}
+          {err && <p className="text-red-600 text-xs font-semibold">{err}</p>}
+          {msg && <p className="text-emerald-700 text-xs font-semibold">{msg}</p>}
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full bg-amber-800 text-white rounded-xl py-2.5 font-semibold text-sm disabled:opacity-50"
-        >
-          {saving ? 'በማስቀመጥ ላይ...' : 'ፈተናውን ልቀቅ'}
-        </button>
-      </form>
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full py-3 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold text-sm shadow disabled:opacity-60"
+          >
+            {saving ? 'በማስቀመጥ ላይ...' : 'ፈተናውን ልቀቅ'}
+          </button>
+        </form>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-bold text-gray-700">የተፈጠሩ ፈተናዎች</h2>
-        {quizzes.map((qz) => (
-          <div key={qz.id} className="bg-white rounded-xl p-3 border border-gray-100 flex items-center justify-between text-sm">
-            <span className="font-medium text-gray-800">{qz.title}</span>
-            <div className="flex items-center gap-2">
+        <section className="space-y-2">
+          <h2 className="text-sm font-bold text-[#0F2042]">የተለቀቁ ፈተናዎች ({quizzes.length})</h2>
+          {quizzes.map((qz) => (
+            <div
+              key={qz.id}
+              className="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between"
+            >
+              <div>
+                <p className="text-sm font-bold text-[#0F2042]">{qz.title}</p>
+                <p className="text-[11px] text-slate-500">
+                  {new Date(qz.created_at).toLocaleDateString()}
+                </p>
+              </div>
               <button
-                onClick={() => togglePublish(qz)}
-                className={`px-2 py-1 rounded text-xs ${qz.published ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'}`}
+                type="button"
+                onClick={() => deleteQuiz(qz.id)}
+                className="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold"
               >
-                {qz.published ? 'ታትሟል' : 'ተደብቋል'}
-              </button>
-              <button onClick={() => deleteQuiz(qz.id)} className="text-red-600 text-xs">
                 አጥፋ
               </button>
             </div>
-          </div>
-        ))}
-      </section>
-    </main>
+          ))}
+        </section>
+      </main>
+
+      <BottomNav isStaff={true} />
+    </div>
   );
 }
