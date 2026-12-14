@@ -99,6 +99,7 @@ export default function ChatPage() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [err, setErr] = useState('');
 
   async function fetchMessages() {
@@ -210,6 +211,7 @@ export default function ChatPage() {
   async function handleImagePick(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
+    setMenuOpen(false);
     if (!file || !me?.id) return;
     setErr('');
     setSending(true);
@@ -248,6 +250,7 @@ export default function ChatPage() {
   async function handleAudioPick(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
+    setMenuOpen(false);
     if (!file || !me?.id) return;
     setErr('');
     setSending(true);
@@ -282,6 +285,7 @@ export default function ChatPage() {
 
   async function toggleVoiceRecord() {
     setErr('');
+    setMenuOpen(false);
     if (recording) {
       recorderRef.current?.stop();
       setRecording(false);
@@ -332,7 +336,7 @@ export default function ChatPage() {
       rec.start();
       setRecording(true);
     } catch {
-      setErr('ማይክሮፎን መክፈት አልተቻለም (ፈቃድ ይስጡ ወይም የድምፅ ፋይል 📎 ይጠቀሙ)።');
+      setErr('ማይክሮፎን መክፈት አልተቻለም (ፈቃድ ይስጡ ወይም የድምፅ ፋይል ይጠቀሙ)።');
     }
   }
 
@@ -425,17 +429,12 @@ export default function ChatPage() {
         <div ref={bottomRef} />
       </main>
 
-      {/* መልዕክት መላኪያ ባር */}
-      <form
-        onSubmit={sendText}
-        className="fixed bottom-[60px] inset-x-0 z-30 bg-white border-t border-slate-300 px-2 py-2"
-      >
-        <div className="max-w-3xl mx-auto flex items-center gap-1.5">
-          <label
-            title="ፎቶ ላክ"
-            className="w-9 h-9 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center cursor-pointer text-base shrink-0"
-          >
-            📷
+      {/* ከላይ ወደ ታች አማራጮች ሜኑ (+ ሲነካ) */}
+      {menuOpen && (
+        <div className="fixed bottom-[114px] left-3 z-40 bg-white border-2 border-[#D4AF37] rounded-2xl shadow-xl p-2 space-y-1.5 w-48">
+          <label className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-bold text-[#0F2042] cursor-pointer">
+            <span>📷</span>
+            <span>ፎቶ ላክ</span>
             <input
               type="file"
               accept="image/*"
@@ -449,21 +448,15 @@ export default function ChatPage() {
             type="button"
             onClick={toggleVoiceRecord}
             disabled={sending}
-            title="ድምፅ ቅዳ"
-            className={`w-9 h-9 rounded-full border flex items-center justify-center text-base shrink-0 ${
-              recording
-                ? 'bg-red-600 text-white border-red-700 animate-pulse'
-                : 'bg-slate-100 border-slate-300 text-slate-700'
-            }`}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-bold text-[#0F2042] text-left"
           >
-            {recording ? '⏹️' : '🎤'}
+            <span>🎤</span>
+            <span>ድምፅ ቅዳ</span>
           </button>
 
-          <label
-            title="የድምፅ ፋይል ላክ"
-            className="w-9 h-9 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center cursor-pointer text-base shrink-0"
-          >
-            📎
+          <label className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-slate-100 text-xs font-bold text-[#0F2042] cursor-pointer">
+            <span>📎</span>
+            <span>የድምፅ ፋይል ላክ</span>
             <input
               type="file"
               accept="audio/*"
@@ -472,6 +465,33 @@ export default function ChatPage() {
               className="hidden"
             />
           </label>
+        </div>
+      )}
+
+      {/* መልዕክት መላኪያ ባር */}
+      <form
+        onSubmit={sendText}
+        className="fixed bottom-[60px] inset-x-0 z-30 bg-white border-t border-slate-300 px-2.5 py-2"
+      >
+        <div className="max-w-3xl mx-auto flex items-center gap-2">
+          {recording ? (
+            <button
+              type="button"
+              onClick={toggleVoiceRecord}
+              className="px-3 py-2 rounded-full bg-red-600 text-white text-xs font-bold animate-pulse shrink-0"
+            >
+              ⏹️ አቁምና ላክ
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              disabled={sending}
+              className="w-9 h-9 rounded-full bg-slate-100 border-2 border-slate-300 flex items-center justify-center text-lg font-bold text-[#0F2042] shrink-0"
+            >
+              {menuOpen ? '✕' : '+'}
+            </button>
+          )}
 
           <input
             type="text"
@@ -479,15 +499,15 @@ export default function ChatPage() {
             onChange={(e) => setText(e.target.value)}
             placeholder={recording ? 'ድምፅ እየተቀዳ ነው...' : 'መልዕክት ይጻፉ...'}
             disabled={sending || recording}
-            className="flex-1 px-3.5 py-2 rounded-full border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+            className="flex-1 min-w-0 px-3.5 py-2 rounded-full border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
           />
 
           <button
             type="submit"
             disabled={sending || !text.trim()}
-            className="px-4 py-2 rounded-full bg-[#0F2042] text-[#D4AF37] text-sm font-bold disabled:opacity-50 shrink-0"
+            className="px-4 py-2 rounded-full bg-[#0F2042] text-[#D4AF37] text-xs font-bold disabled:opacity-50 shrink-0 shadow"
           >
-            {sending ? '...' : 'ላክ'}
+            {sending ? '...' : '➤ ላክ'}
           </button>
         </div>
       </form>
