@@ -1,229 +1,261 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
-import { uploadMedia } from '../../lib/media';
+import { loadCache, saveCache } from '../../lib/offlineCache';
+import { formatEthiopianDate } from '../../lib/ethiopianDate';
+import PageHeader from '../../components/PageHeader';
 import MediaView from '../../components/MediaView';
+import BottomNav from '../../components/BottomNav';
 
 export default function QuestionsPage() {
   const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
-  const [userId, setUserId] = useState(null);
-  const [role, setRole] = useState('member');
-  const [ready, setReady] = useState(false);
 
-  const [questions, setQuestions] = useState([]);
-  const [names, setNames] = useState({});
-
+  const [me, setMe] = useState(() => loadCache('home_member', null));
+  const [questions, setQuestions] = useState(() => loadCache('qa_questions', []));
   const [body, setBody] = useState('');
   const [file, setFile] = useState(null);
-  const [anonymous, setAnonymous] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const [answeringId, setAnsweringId] = useState(null);
+  const [answerText, setAnswerText] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  // ለመምህራን መልስ መስጫ state
-  const [replyText, setReplyText] = useState({});
-  const [replyFile, setReplyFile] = useState({});
-  const [savingId, setSavingId] = useState(null);
-
   async function loadQuestions() {
-    const { data, error: qErr } = await supabase
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
+    const { data, error } = await supabase
       .from('questions')
       .select('*')
-      .order('created_at', { ascending: false })
-      .limit(50);
-    if (qErr || !data) return;
-    setQuestions(data);
-
-    const ids = [...new Set(data.flatMap((q) => [q.asker_id, q.answered_by]).filter(Boolean))];
-    if (ids.length) {
-      const { data: m } = await supabase.from('members_public').select('id, full_name').in('id', ids);
-      if (m) setNames(Object.fromEntries(m.map((x) => [x.id, x.full_name])));
+      .order('created_at', { ascending: false });
+    if (!error && data) {
+      setQuestions(data);
+      saveCache('qa_questions', data);
     }
   }
 
   useEffect(() => {
     (async () => {
+      if (typeof window !== 'undefined' && !window.navigator.onLine) return;
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return router.replace('/login');
-
-      const { data: me } = await supabase.from('members').select('status, role').eq('id', user.id).maybeSingle();
-      if (!me) return router.replace('/register');
-      if (me.status !== 'approved') return router.replace('/pending');
-
-      setUserId(user.id);
-      setRole(me.role);
-      setReady(true);
-      loadQuestions();
+      if (user) {
+        const { data: m } = await supabase
+          .from('members')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (m) {
+          setMe(m);
+          saveCache('home_member', m);
+        }
+      }
+      await loadQuestions();
     })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [supabase]);
 
-  async function submitQuestion(e) {
+  async function handleAsk(e) {
     e.preventDefault();
     setErr('');
     setMsg('');
-    if (!body.trim() && !file) return setErr('ጥያቄዎን በጽሑፍ ወይም በፋይል ያስገቡ።');
+    if (!body.trim() || !me?.id) return;
 
-    setBusy(true);
+    setSending(true);
     try {
-      let file_path = null;
-      if (file) file_path = await uploadMedia(supabase, file, 'questions');
+      let filePath = null;
+      if (file) {
+        const ext = file.name.split('.').pop() || 'bin';
+        filePath = `questions/${me.id}/${Date.now()}.${ext}`;
+        const { error: upErr } = await supabase.storage
+          .from('media')
+          .upload(filePath, file);
+        if (upErr) throw upErr;
+      }
 
       const { error: insErr } = await supabase.from('questions').insert({
-        asker_id: anonymous ? null : userId,
-        body: body.trim() || null,
-        file_path,
+        asker_id: me.id,
+        body: body.trim(),
+        file_path: filePath,
         approved: false,
       });
       if (insErr) throw insErr;
 
       setBody('');
       setFile(null);
-      setAnonymous(false);
-      e.target.reset();
-      setMsg('ጥያቄዎ ተልኳል፤ መምህር ሲመልስና ሲያጸድቀው ለሁሉም ይታያል።');
-      loadQuestions();
-    } catch (ex) {
-      setErr(ex.message || 'ጥያቄውን መላክ አልተቻለም።');
+      setMsg('ጥያቄዎ ተልኳል! መምህሩ ሲመልሱት እዚህ ይታያል።');
+      await loadQuestions();
+    } catch (error) {
+      setErr(error?.message || 'ጥያቄውን መላክ አልተቻለም።');
     } finally {
-      setBusy(false);
+      setSending(false);
     }
   }
 
-  async function saveAnswer(q, approveNow) {
-    setSavingId(q.id);
-    setErr('');
-    try {
-      let answer_file_path = q.answer_file_path || null;
-      if (replyFile[q.id]) {
-        answer_file_path = await uploadMedia(supabase, replyFile[q.id], 'answers');
-      }
-      const nextAnswer = replyText[q.id] !== undefined ? replyText[q.id].trim() || null : q.answer;
+  async function handleAnswer(qId) {
+    if (!answerText.trim() || !me?.id) return;
+    const { error } = await supabase
+      .from('questions')
+      .update({
+        answer: answerText.trim(),
+        answered_by: me.id,
+        approved: true,
+      })
+      .eq('id', qId);
 
-      const { error: upErr } = await supabase
-        .from('questions')
-        .update({
-          answer: nextAnswer,
-          answer_file_path,
-          answered_by: userId,
-          approved: approveNow,
-        })
-        .eq('id', q.id);
-
-      if (upErr) throw upErr;
-      loadQuestions();
-    } catch (ex) {
-      setErr(ex.message || 'መልሱን ማስቀመጥ አልተቻለም።');
-    } finally {
-      setSavingId(null);
+    if (!error) {
+      setAnsweringId(null);
+      setAnswerText('');
+      await loadQuestions();
     }
   }
 
-  async function deleteQuestion(id) {
-    if (!confirm('ይህን ጥያቄ ማጥፋት ይፈልጋሉ?')) return;
-    await supabase.from('questions').delete().eq('id', id);
-    setQuestions((list) => list.filter((x) => x.id !== id));
-  }
-
-  if (!ready) return <main className="p-6">በመጫን ላይ...</main>;
-
-  const isStaff = ['teacher', 'admin', 'main_admin'].includes(role);
-  const isAdmin = ['admin', 'main_admin'].includes(role);
+  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
 
   return (
-    <main className="min-h-screen bg-amber-50 p-4">
-      <div className="max-w-2xl mx-auto space-y-5">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-amber-900">ጥያቄና መልስ</h1>
-          <Link href="/" className="text-sm text-amber-800 underline">← ወደ ዋናው ገጽ</Link>
-        </div>
+    <div className="min-h-screen bg-[#f6f4ee] pb-24">
+      <PageHeader
+        title="ጥያቄና መልስ"
+        subtitle="መንፈሳዊ ጥያቄዎችዎን ይጠይቁ"
+      />
 
-        <form onSubmit={submitQuestion} className="bg-white rounded-xl shadow p-5 space-y-3">
-          <h2 className="font-semibold text-amber-900">አዲስ ጥያቄ ይጠይቁ</h2>
-          <textarea rows={3} placeholder="ጥያቄዎን እዚህ ይጻፉ..." value={body}
-            onChange={(e) => setBody(e.target.value)} className="w-full border rounded-lg p-3" />
+      <main className="max-w-3xl mx-auto p-4 space-y-4">
+        <form
+          onSubmit={handleAsk}
+          className="bg-white rounded-2xl border border-[#D4AF37]/50 p-4 shadow-sm space-y-3"
+        >
+          <h2 className="text-sm font-bold text-[#0F2042]">❓ አዲስ ጥያቄ ይጠይቁ</h2>
+          {msg && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+              ✅ {msg}
+            </div>
+          )}
+          {err && (
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+              ⚠️ {err}
+            </div>
+          )}
 
-          <div>
-            <label className="block text-sm text-gray-600 mb-1">ድምፅ ወይም ፎቶ ማያያዝ (አማራጭ)</label>
-            <input type="file" accept="audio/*,image/*"
-              onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-sm" />
+          <textarea
+            rows={3}
+            required
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder="ጥያቄዎን እዚህ ይጻፉ..."
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-semibold text-[#0F2042] cursor-pointer bg-slate-100 px-3 py-2 rounded-xl border border-slate-300">
+              📎 ፎቶ / ድምፅ አያይዝ (አማራጭ)
+              <input
+                type="file"
+                accept="image/*,audio/*"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                className="hidden"
+              />
+            </label>
+            {file && <span className="text-xs text-emerald-700">{file.name}</span>}
+
+            <button
+              type="submit"
+              disabled={sending}
+              className="px-5 py-2 rounded-xl bg-[#0F2042] text-[#D4AF37] text-xs font-bold shadow disabled:opacity-60"
+            >
+              {sending ? 'በመላክ ላይ...' : 'ጥያቄ ላክ'}
+            </button>
           </div>
-
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-            ስም አልባ (ማንነቴ ለማንም አይታይ)
-          </label>
-
-          {err && <p className="text-red-600 text-sm">{err}</p>}
-          {msg && <p className="text-green-700 text-sm">{msg}</p>}
-
-          <button disabled={busy}
-            className="w-full bg-amber-800 text-white rounded-lg p-3 font-semibold disabled:opacity-50">
-            {busy ? 'በመላክ ላይ...' : 'ጥያቄ ላክ'}
-          </button>
         </form>
 
-        <section className="space-y-3">
-          {questions.length === 0 && <p className="text-gray-600">ገና ጥያቄ የለም።</p>}
-          {questions.map((q) => (
-            <article key={q.id} className="bg-white rounded-xl shadow p-4 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-xs text-gray-500">
-                  ጠያቂ፦ {q.asker_id ? (names[q.asker_id] || 'አባል') : 'ስም አልባ'} · {new Date(q.created_at).toLocaleDateString()}
-                </p>
-                {!q.approved && (
-                  <span className="text-xs bg-amber-100 text-amber-900 rounded px-2 py-0.5">ገና አልጸደቀም</span>
-                )}
-              </div>
-
-              {q.body && <p className="text-gray-800 whitespace-pre-wrap">{q.body}</p>}
-              {q.file_path && <MediaView path={q.file_path} />}
-
-              {(q.answer || q.answer_file_path) && (
-                <div className="bg-amber-50 border-l-4 border-amber-800 rounded p-3 space-y-2">
-                  <p className="text-xs font-semibold text-amber-900">
-                    መልስ {q.answered_by && names[q.answered_by] ? `(${names[q.answered_by]})` : ''}
-                  </p>
-                  {q.answer && <p className="text-sm text-gray-800 whitespace-pre-wrap">{q.answer}</p>}
-                  {q.answer_file_path && <MediaView path={q.answer_file_path} />}
+        <div className="space-y-3">
+          {questions.length === 0 ? (
+            <div className="bg-white rounded-2xl p-6 text-center text-sm text-slate-500">
+              ገና ጥያቄ የለም።
+            </div>
+          ) : (
+            questions.map((q) => (
+              <div
+                key={q.id}
+                className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      q.approved
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {q.approved ? '✅ የተመለሰ' : '⏳ መልስ በመጠባበቅ ላይ'}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {formatEthiopianDate(q.created_at, false)}
+                  </span>
                 </div>
-              )}
 
-              {isStaff && (
-                <div className="border-t pt-3 space-y-2">
-                  <textarea rows={2} placeholder="የመምህር መልስ..."
-                    value={replyText[q.id] ?? (q.answer || '')}
-                    onChange={(e) => setReplyText({ ...replyText, [q.id]: e.target.value })}
-                    className="w-full border rounded-lg p-2 text-sm" />
-                  <input type="file" accept="audio/*,image/*,.pdf"
-                    onChange={(e) => setReplyFile({ ...replyFile, [q.id]: e.target.files?.[0] || null })}
-                    className="w-full text-xs" />
-                  <div className="flex flex-wrap gap-2">
-                    <button disabled={savingId === q.id} onClick={() => saveAnswer(q, true)}
-                      className="bg-green-700 text-white rounded-lg px-3 py-1.5 text-xs disabled:opacity-50">
-                      መልስ እና አጽድቅ
-                    </button>
-                    {q.approved && (
-                      <button disabled={savingId === q.id} onClick={() => saveAnswer(q, false)}
-                        className="border rounded-lg px-3 py-1.5 text-xs">
-                        ደብቅ
-                      </button>
-                    )}
-                    {isAdmin && (
-                      <button onClick={() => deleteQuestion(q.id)}
-                        className="text-red-700 border border-red-200 rounded-lg px-3 py-1.5 text-xs">
-                        አጥፋ
+                <p className="text-sm font-semibold text-[#0F2042] whitespace-pre-line">
+                  {q.body}
+                </p>
+
+                {q.file_path && (
+                  <MediaView path={q.file_path} allowDownload={false} />
+                )}
+
+                {q.answer && (
+                  <div className="p-3 rounded-xl bg-[#0F2042]/5 border-l-4 border-[#D4AF37] text-sm text-slate-800 whitespace-pre-line">
+                    <span className="text-xs font-bold text-[#0F2042] block mb-1">
+                      📖 መልስ፡
+                    </span>
+                    {q.answer}
+                  </div>
+                )}
+
+                {isStaff && (
+                  <div className="pt-1">
+                    {answeringId === q.id ? (
+                      <div className="space-y-2">
+                        <textarea
+                          rows={2}
+                          value={answerText}
+                          onChange={(e) => setAnswerText(e.target.value)}
+                          placeholder="መልስዎን ይጻፉ..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleAnswer(q.id)}
+                            className="px-3.5 py-1.5 rounded-lg bg-[#0F2042] text-[#D4AF37] text-xs font-bold"
+                          >
+                            መልስ አስቀምጥና አጽድቅ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAnsweringId(null)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-100 text-xs"
+                          >
+                            ተው
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAnsweringId(q.id);
+                          setAnswerText(q.answer || '');
+                        }}
+                        className="text-xs font-bold text-[#0F2042] underline"
+                      >
+                        ✍️ {q.answer ? 'መልሱን አስተካክል' : 'መልስ ስጥ'}
                       </button>
                     )}
                   </div>
-                </div>
-              )}
-            </article>
-          ))}
-        </section>
-      </div>
-    </main>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </main>
+
+      <BottomNav isStaff={isStaff} />
+    </div>
   );
 }
