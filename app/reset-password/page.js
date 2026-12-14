@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
+import PasswordInput from '../../components/PasswordInput';
 
 export default function ResetPasswordPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -65,27 +66,18 @@ export default function ResetPasswordPage() {
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">አዲስ የይለፍ ቃል</label>
-            <input
-              type="password"
-              required
-              minLength={6}
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="ቢያንስ 6 ፊደል/ቁጥር"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] text-slate-900"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">አዲሱን የይለፍ ቃል ደግመው ያስገቡ</label>
-            <input
-              type="password"
-              required
-              minLength={6}
+            <PasswordInput
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] text-slate-900"
             />
           </div>
 
