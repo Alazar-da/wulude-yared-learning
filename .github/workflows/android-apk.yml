@@ -25,13 +25,39 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install Capacitor & Local Notifications
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications --no-save
+      - name: Install Capacitor & Plugins
+        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications @capacitor/app @capacitor/assets --no-save
 
-      - name: Add and Sync Android Project
+      - name: Add Android Project
+        run: npx cap add android
+
+      - name: Prepare Branded Icon & Splash Assets
         run: |
-          npx cap add android
-          npx cap sync android
+          python3 -m pip install --quiet pillow
+          python3 - << 'EOF'
+          import os
+          from PIL import Image
+
+          os.makedirs("assets", exist_ok=True)
+          logo = Image.open("public/logo.jpeg").convert("RGBA")
+
+          # 1024x1024 App Icon on Deep Navy background
+          icon = Image.new("RGBA", (1024, 1024), (15, 32, 66, 255))
+          l_icon = logo.resize((820, 820), Image.Resampling.LANCZOS)
+          icon.paste(l_icon, (102, 102), l_icon)
+          icon.save("assets/icon-only.png")
+
+          # 2732x2732 Splash Screen on Deep Navy background
+          splash = Image.new("RGBA", (2732, 2732), (15, 32, 66, 255))
+          l_splash = logo.resize((720, 720), Image.Resampling.LANCZOS)
+          pos = ((2732 - 720) // 2, (2732 - 720) // 2)
+          splash.paste(l_splash, pos, l_splash)
+          splash.save("assets/splash.png")
+          EOF
+          npx @capacitor/assets generate --android
+
+      - name: Sync Android Project
+        run: npx cap sync android
 
       - name: Build Debug APK
         run: |
