@@ -1,11 +1,11 @@
-const CACHE_NAME = 'wulude-yared-v2';
+const CACHE_NAME = 'wulude-yared-v3';
 const CORE_ASSETS = [
   '/',
   '/logo.jpeg',
   '/schedule',
   '/chat',
   '/quizzes',
-  '/qa',
+  '/questions',
   '/profile',
   '/login',
 ];
@@ -32,12 +32,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Supabase API / Auth ጥያቄዎችን ቀጥታ ወደ ኔትወርክ እንልካለን (Offline cache በ localStorage ይያዛል)
   if (url.hostname.includes('supabase.co')) {
     return;
   }
 
-  // Static files (_next/static, images, fonts): Cache-first
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.endsWith('.jpeg') ||
@@ -62,7 +60,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML Pages & Navigation: Network-first, Offline ከሆነ ከCache ይከፍታል
   if (request.mode === 'navigate' || url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)
