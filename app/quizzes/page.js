@@ -1,271 +1,309 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabase/client';
+import { loadCache, saveCache } from '../../lib/offlineCache';
+import { formatEthiopianDate } from '../../lib/ethiopianDate';
+import PageHeader from '../../components/PageHeader';
 import BottomNav from '../../components/BottomNav';
-
-const STAFF_ROLES = ['teacher', 'admin', 'main_admin'];
 
 export default function QuizzesPage() {
   const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
 
-  const [member, setMember] = useState(null);
-  const [quizzes, setQuizzes] = useState([]);
-  const [activeQuiz, setActiveQuiz] = useState(null);
+  const [me, setMe] = useState(() => loadCache('home_member', null));
+  const [quizzes, setQuizzes] = useState(() => loadCache('quizzes_list', []));
+  const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
-  const [submitted, setSubmitted] = useState(false);
-  const [score, setScore] = useState({ correct: 0, total: 0 });
-  const [streak, setStreak] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState(null);
+  const [attempts, setAttempts] = useState(() => loadCache('quiz_attempts_self', []));
+  const [loadingQs, setLoadingQs] = useState(false);
 
   useEffect(() => {
-    let alive = true;
-    async function load() {
+    (async () => {
+      if (typeof window !== 'undefined' && !window.navigator.onLine) return;
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        router.replace('/login');
-        return;
-      }
+      if (!user) return;
 
       const { data: m } = await supabase
         .from('members')
-        .select('id, role, status')
+        .select('*')
         .eq('id', user.id)
         .maybeSingle();
-
-      if (!alive) return;
-      if (!m || m.status !== 'approved') {
-        router.replace('/');
-        return;
+      if (m) {
+        setMe(m);
+        saveCache('home_member', m);
       }
-      setMember(m);
 
-      const [{ data: qList }, { data: attempts }] = await Promise.all([
-        supabase
-          .from('quizzes')
-          .select('id, title, description, created_at')
-          .eq('is_published', true)
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('quiz_attempts')
-          .select('created_at')
-          .eq('member_id', m.id)
-          .order('created_at', { ascending: false }),
-      ]);
+      if (m?.status === 'approved' || ['admin', 'main_admin', 'staff', 'teacher'].includes(m?.role)) {
+        const [qRes, aRes] = await Promise.all([
+          supabase.from('quizzes').select('*').order('created_at', { ascending: false }),
+          supabase
+            .from('quiz_attempts')
+            .select('*')
+            .eq('member_id', user.id)
+            .order('created_at', { ascending: false }),
+        ]);
 
-      if (alive) {
-        setQuizzes(qList || []);
-        const days = new Set(
-          (attempts || []).map((a) => new Date(a.created_at).toISOString().slice(0, 10))
-        );
-        setStreak(days.size);
-        setLoading(false);
+        if (qRes.data) {
+          setQuizzes(qRes.data);
+          saveCache('quizzes_list', qRes.data);
+        }
+        if (aRes.data) {
+          setAttempts(aRes.data);
+          saveCache('quiz_attempts_self', aRes.data);
+        }
       }
-    }
-    load();
-    return () => { alive = false; };
-  }, [supabase, router]);
+    })();
+  }, [supabase]);
 
   async function openQuiz(qz) {
-    setActiveQuiz(qz);
-    setSubmitted(false);
+    setSelectedQuiz(qz);
     setAnswers({});
+    setResult(null);
+    const cacheKey = `quiz_qs_${qz.id}`;
+    const cached = loadCache(cacheKey, []);
+    if (cached.length > 0) setQuestions(cached);
+
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
+    setLoadingQs(true);
     const { data } = await supabase
       .from('quiz_questions')
       .select('*')
       .eq('quiz_id', qz.id)
-      .order('order_index', { ascending: true });
-    setQuestions(data || []);
-  }
-
-  function isCorrect(q, ans) {
-    const type = q.question_type || 'mcq';
-    if (type === 'short') {
-      if (!q.correct_text) return Boolean(ans && String(ans).trim().length > 0);
-      return (
-        String(ans || '').trim().toLowerCase() ===
-        String(q.correct_text).trim().toLowerCase()
-      );
+      .order('id', { ascending: true });
+    if (data) {
+      setQuestions(data);
+      saveCache(cacheKey, data);
     }
-    return Number(ans) === Number(q.correct_index);
+    setLoadingQs(false);
   }
 
   async function submitQuiz(e) {
     e.preventDefault();
-    let correct = 0;
+    if (!selectedQuiz || questions.length === 0) return;
+
+    let score = 0;
+    let gradable = 0;
+
     questions.forEach((q) => {
-      if (isCorrect(q, answers[q.id])) correct += 1;
+      const qType = q.question_type || 'mcq';
+      const ans = answers[q.id];
+      if (qType === 'mcq' || qType === 'tf') {
+        gradable++;
+        if (Number(ans) === Number(q.correct_index)) score++;
+      } else if (qType === 'short') {
+        gradable++;
+        const userAns = String(ans || '').trim().toLowerCase();
+        const correct = String(q.correct_text || '').trim().toLowerCase();
+        if (userAns && correct && userAns === correct) score++;
+      }
     });
-    const total = questions.length;
-    setScore({ correct, total });
-    setSubmitted(true);
 
-    await supabase.from('quiz_attempts').insert({
-      quiz_id: activeQuiz.id,
-      member_id: member.id,
-      score: correct,
-      total,
-    });
+    const resObj = { score, total: gradable || questions.length };
+    setResult(resObj);
+
+    if (me?.id && (typeof window === 'undefined' || window.navigator.onLine)) {
+      const { data: saved } = await supabase
+        .from('quiz_attempts')
+        .insert({
+          quiz_id: selectedQuiz.id,
+          member_id: me.id,
+          score: resObj.score,
+          total: resObj.total,
+        })
+        .select('*')
+        .single();
+      if (saved) {
+        const next = [saved, ...attempts];
+        setAttempts(next);
+        saveCache('quiz_attempts_self', next);
+      }
+    }
   }
 
-  if (loading || !member) {
-    return (
-      <div className="min-h-screen bg-[#0F2042] flex items-center justify-center text-[#D4AF37] font-bold">
-        በመጫን ላይ...
-      </div>
-    );
-  }
-
-  const isStaff = STAFF_ROLES.includes(member.role);
+  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
+  const canTakeQuiz = me?.status === 'approved' || isStaff;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-[#0F2042] text-white border-b-2 border-[#D4AF37] sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#f6f4ee] pb-24">
+      <PageHeader
+        title={selectedQuiz ? selectedQuiz.title : 'ፈተናዎች (Quizzes)'}
+        subtitle={selectedQuiz ? 'መልስዎን ይምረጡ ወይም ይጻፉ' : 'መንፈሳዊ ዕውቀትዎን ይፈትሹ'}
+      />
+
+      <main className="max-w-3xl mx-auto p-4 space-y-4">
+        {!canTakeQuiz ? (
+          <div className="bg-white rounded-2xl border-2 border-amber-300 p-6 text-center space-y-2">
+            <p className="text-2xl">⏳</p>
+            <h2 className="text-base font-bold text-[#0F2042]">
+              አካውንትዎ ማጽደቅ ይጠብቃል
+            </h2>
+            <p className="text-xs text-slate-600">
+              አስተዳዳሪው አባልነትዎን እንዳጸደቀው ፈተናዎች ወዲያውኑ ይከፈቱልዎታል።
+            </p>
+          </div>
+        ) : selectedQuiz ? (
+          <div className="space-y-4">
             <button
               type="button"
-              onClick={() => (activeQuiz ? setActiveQuiz(null) : router.back())}
-              className="px-2.5 py-1 rounded-lg bg-white/10 text-[#D4AF37] font-bold text-sm"
+              onClick={() => setSelectedQuiz(null)}
+              className="text-xs font-bold text-[#0F2042] underline"
             >
-              ←
+              ← ወደ ፈተናዎች ዝርዝር ተመለስ
             </button>
-            <h1 className="text-base font-bold text-[#D4AF37]">
-              {activeQuiz ? activeQuiz.title : 'ሳምንታዊ ፈተናዎች'}
-            </h1>
-          </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#D4AF37]/20 text-[#D4AF37] text-xs font-bold">
-            🔥 {streak} ቀን
-          </span>
-        </div>
-      </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-5 space-y-4">
-        {!activeQuiz && (
-          <>
-            {quizzes.length === 0 && (
-              <p className="text-center text-sm text-slate-500 py-8">ገና የተለቀቀ ፈተና የለም።</p>
-            )}
-            {quizzes.map((qz) => (
-              <button
-                key={qz.id}
-                type="button"
-                onClick={() => openQuiz(qz)}
-                className="w-full text-left bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:border-[#D4AF37] flex items-center justify-between gap-3 transition"
-              >
-                <div>
-                  <h2 className="font-bold text-[#0F2042] text-sm">{qz.title}</h2>
-                  {qz.description && (
-                    <p className="text-xs text-slate-500 mt-0.5">{qz.description}</p>
-                  )}
-                </div>
-                <span className="px-3 py-1.5 rounded-xl bg-[#0F2042] text-[#D4AF37] text-xs font-bold shrink-0">
-                  ጀምር →
-                </span>
-              </button>
-            ))}
-          </>
-        )}
-
-        {activeQuiz && (
-          <form onSubmit={submitQuiz} className="space-y-4">
-            {submitted && (
-              <div className="p-4 rounded-2xl bg-[#0F2042] text-white border-2 border-[#D4AF37] text-center">
-                <p className="text-lg font-bold text-[#D4AF37]">
-                  ውጤትዎ፦ {score.correct} / {score.total}
-                </p>
-                <p className="text-xs text-slate-200 mt-1">
-                  መልሶቹን እና ማብራሪያዎቹን ከታች ይመልከቱ
-                </p>
+            {loadingQs && questions.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 text-center text-sm text-slate-500">
+                ጥያቄዎች በመጫን ላይ...
               </div>
-            )}
+            ) : (
+              <form onSubmit={submitQuiz} className="space-y-3">
+                {questions.map((q, idx) => {
+                  const qType = q.question_type || 'mcq';
+                  const opts = Array.isArray(q.options)
+                    ? q.options
+                    : qType === 'tf'
+                    ? ['እውነት', 'ሐሰት']
+                    : [];
 
-            {questions.map((q, idx) => {
-              const type = q.question_type || 'mcq';
-              const userAns = answers[q.id];
-              const ok = submitted ? isCorrect(q, userAns) : false;
-
-              return (
-                <div
-                  key={q.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3"
-                >
-                  <p className="text-sm font-bold text-[#0F2042]">
-                    {idx + 1}. {q.question_text}
-                  </p>
-
-                  {type === 'short' ? (
-                    <textarea
-                      rows={2}
-                      disabled={submitted}
-                      required
-                      placeholder="መልስዎን ወይም ማብራሪያዎን እዚህ ይጻፉ..."
-                      value={userAns || ''}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                      }
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
-                    />
-                  ) : (
-                    <div className="space-y-2">
-                      {(q.options || []).map((opt, oi) => {
-                        const selected = Number(userAns) === oi;
-                        const isRightOpt = Number(q.correct_index) === oi;
-                        let cls = 'border-slate-200 bg-slate-50 text-slate-800';
-                        if (submitted) {
-                          if (isRightOpt) cls = 'border-emerald-500 bg-emerald-50 text-emerald-900 font-bold';
-                          else if (selected) cls = 'border-red-400 bg-red-50 text-red-800';
-                        } else if (selected) {
-                          cls = 'border-[#0F2042] bg-[#0F2042] text-[#D4AF37] font-bold';
-                        }
-
-                        return (
-                          <button
-                            key={oi}
-                            type="button"
-                            disabled={submitted}
-                            onClick={() =>
-                              setAnswers((prev) => ({ ...prev, [q.id]: oi }))
-                            }
-                            className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-sm transition ${cls}`}
-                          >
-                            {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {submitted && (
+                  return (
                     <div
-                      className={`p-3 rounded-xl text-xs ${
-                        ok
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-900 border border-amber-200'
-                      }`}
+                      key={q.id}
+                      className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5"
                     >
-                      <p className="font-bold">
-                        {ok ? '✓ ትክክል!' : 'ℹ️ ማስተካከያ'}
-                        {type === 'short' && q.correct_text ? ` — ትክክለኛ መልስ፦ ${q.correct_text}` : ''}
+                      <p className="text-sm font-bold text-[#0F2042]">
+                        {idx + 1}. {q.question}
                       </p>
-                      {q.explanation && <p className="mt-1">{q.explanation}</p>}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
 
-            {!submitted && questions.length > 0 && (
-              <button
-                type="submit"
-                className="w-full py-3 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold text-sm shadow"
-              >
-                ፈተናውን አስረክብ
-              </button>
+                      {(qType === 'mcq' || qType === 'tf') && (
+                        <div className="space-y-1.5">
+                          {opts.map((opt, optIdx) => {
+                            const picked = Number(answers[q.id]) === optIdx;
+                            const isCorrect = Number(q.correct_index) === optIdx;
+                            let cls = 'border-slate-200 bg-slate-50';
+                            if (result) {
+                              if (isCorrect) cls = 'border-emerald-500 bg-emerald-50 font-bold';
+                              else if (picked) cls = 'border-red-400 bg-red-50';
+                            } else if (picked) {
+                              cls = 'border-[#0F2042] bg-[#0F2042]/5 font-semibold';
+                            }
+                            return (
+                              <label
+                                key={optIdx}
+                                className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-sm cursor-pointer ${cls}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`q_${q.id}`}
+                                  disabled={!!result}
+                                  checked={picked}
+                                  onChange={() => setAnswers({ ...answers, [q.id]: optIdx })}
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {qType === 'short' && (
+                        <div className="space-y-1">
+                          <input
+                            type="text"
+                            disabled={!!result}
+                            value={answers[q.id] || ''}
+                            onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
+                            placeholder="አጭር መልስዎን ይጻፉ..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                          />
+                          {result && q.correct_text && (
+                            <p className="text-xs font-bold text-emerald-700">
+                              ትክክለኛ መልስ፡ {q.correct_text}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {qType === 'essay' && (
+                        <div className="space-y-1">
+                          <textarea
+                            rows={3}
+                            disabled={!!result}
+                            value={answers[q.id] || ''}
+                            onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
+                            placeholder="ማብራሪያዎን እዚህ ይጻፉ..."
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                          />
+                          {result && q.correct_text && (
+                            <p className="text-xs font-semibold text-emerald-700">
+                              መመሪያ መልስ፡ {q.correct_text}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {result && q.explanation && (
+                        <p className="text-xs bg-[#D4AF37]/15 text-[#0F2042] p-2.5 rounded-xl">
+                          💡 {q.explanation}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {!result ? (
+                  <button
+                    type="submit"
+                    className="w-full py-3 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold shadow"
+                  >
+                    መልሶችን አስረክብ
+                  </button>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-[#0F2042] text-[#D4AF37] text-center shadow">
+                    <p className="text-lg font-extrabold">
+                      ውጤትዎ፡ {result.score} / {result.total}
+                    </p>
+                  </div>
+                )}
+              </form>
             )}
-          </form>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {quizzes.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 text-center text-sm text-slate-500">
+                ገና የተለቀቀ ፈተና የለም።
+              </div>
+            ) : (
+              quizzes.map((qz) => {
+                const prev = attempts.find((a) => a.quiz_id === qz.id);
+                return (
+                  <button
+                    key={qz.id}
+                    type="button"
+                    onClick={() => openQuiz(qz)}
+                    className="w-full text-left bg-white rounded-2xl border border-[#D4AF37]/40 p-4 shadow-sm hover:border-[#0F2042] transition flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <h3 className="text-sm font-bold text-[#0F2042]">{qz.title}</h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {formatEthiopianDate(qz.created_at, false)}
+                      </p>
+                    </div>
+                    {prev ? (
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold shrink-0">
+                        {prev.score}/{prev.total}
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 rounded-xl bg-[#0F2042] text-[#D4AF37] text-xs font-bold shrink-0">
+                        ጀምር →
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
         )}
       </main>
 
