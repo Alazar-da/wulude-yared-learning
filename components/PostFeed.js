@@ -1,196 +1,227 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '../lib/supabase/client';
-import { KINDS, KIND_LABEL } from '../lib/media';
+import { formatEthiopianDate } from '../lib/ethiopianDate';
 import MediaView from './MediaView';
 
-const AUDIENCE_NOTE = {
-  ordained: 'ለካህናት/ዲያቆናት ብቻ',
-  not_ordained: 'ለምዕመናን ብቻ',
-};
-
-export default function PostFeed({ userId }) {
+function PosterSlide({ post }) {
   const supabase = useMemo(() => createClient(), []);
-  const [kind, setKind] = useState('all');
-  const [posters, setPosters] = useState([]);
-  const [posts, setPosts] = useState([]);
-  const [authors, setAuthors] = useState({});
-  const [seen, setSeen] = useState(new Set());
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [imgUrl, setImgUrl] = useState('');
 
-  // Load horizontal announcement posters once
   useEffect(() => {
-    let alive = true;
-    supabase
-      .from('posts')
-      .select('*')
-      .in('kind', ['poster', 'announcement'])
-      .order('created_at', { ascending: false })
-      .limit(10)
-      .then(({ data }) => {
-        if (alive && data) setPosters(data);
-      });
-    return () => { alive = false; };
-  }, [supabase]);
-
-  // Load main feed
-  useEffect(() => {
-    let alive = true;
+    let active = true;
+    const targetPath = post.cover_path || post.file_path;
+    if (!targetPath) return;
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
     (async () => {
-      setLoading(true);
-      setError('');
-      let q = supabase
-        .from('posts')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (kind !== 'all') q = q.eq('kind', kind);
-
-      const { data, error: err } = await q;
-      if (!alive) return;
-      if (err) {
-        setError('ትምህርቶችን ማምጣት አልተቻለም።');
-        setLoading(false);
-        return;
-      }
-
-      setPosts(data || []);
-      setLoading(false);
-
-      const ids = [...new Set((data || []).map((p) => p.author_id).filter(Boolean))];
-      if (ids.length) {
-        const { data: a } = await supabase
-          .from('members_public')
-          .select('id, full_name')
-          .in('id', ids);
-        if (alive && a) {
-          setAuthors((prev) => ({
-            ...prev,
-            ...Object.fromEntries(a.map((x) => [x.id, x.full_name])),
-          }));
-        }
+      try {
+        const { data } = await supabase.storage.from('media').createSignedUrl(targetPath, 3600);
+        if (data?.signedUrl && active) setImgUrl(data.signedUrl);
+      } catch {
+        // ignore
       }
     })();
-    return () => { alive = false; };
-  }, [kind, supabase]);
+    return () => {
+      active = false;
+    };
+  }, [post.cover_path, post.file_path, supabase]);
 
+  return (
+    <div className="w-full shrink-0 snap-center relative rounded-2xl overflow-hidden bg-[#0F2042] border-2 border-[#D4AF37]/70 shadow-md h-44 flex items-end">
+      {imgUrl ? (
+        <img
+          src={imgUrl}
+          alt={post.title || 'ፖስተር'}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-br from-[#0F2042] via-[#173061] to-[#0F2042]" />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+      <div className="relative z-10 p-3.5 w-full">
+        <span className="inline-block px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#0F2042] text-[10px] font-bold mb-1">
+          📢 ፖስተር / ማስታወቂያ
+        </span>
+        <h3 className="text-sm font-bold text-white line-clamp-1">{post.title}</h3>
+        {post.body && (
+          <p className="text-[11px] text-slate-200 line-clamp-2 mt-0.5">{post.body}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function PostFeed({ posts = [], isStaff = false, onDeleted }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [filter, setFilter] = useState('all');
+  const [slideIdx, setSlideIdx] = useState(0);
+  const carouselRef = useRef(null);
+
+  const posters = useMemo(
+    () => posts.filter((p) => p.kind === 'poster' || p.kind === 'announcement'),
+    [posts]
+  );
+
+  // ራሱ ወደ ጎን የሚዞር ፖስተር (Auto-slide every 4 seconds)
   useEffect(() => {
-    supabase
-      .from('post_views')
-      .select('post_id')
-      .eq('member_id', userId)
-      .then(({ data }) => {
-        if (data) setSeen(new Set(data.map((v) => v.post_id)));
+    if (posters.length <= 1) return;
+    const timer = setInterval(() => {
+      setSlideIdx((prev) => {
+        const next = (prev + 1) % posters.length;
+        if (carouselRef.current) {
+          carouselRef.current.scrollTo({
+            left: carouselRef.current.clientWidth * next,
+            behavior: 'smooth',
+          });
+        }
+        return next;
       });
-  }, [userId, supabase]);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [posters.length]);
 
-  async function markSeen(postId) {
-    if (seen.has(postId)) return;
-    const { error: err } = await supabase
-      .from('post_views')
-      .upsert(
-        { post_id: postId, member_id: userId },
-        { onConflict: 'post_id,member_id', ignoreDuplicates: true }
-      );
-    if (!err) setSeen((prev) => new Set(prev).add(postId));
+  const feedPosts = useMemo(() => {
+    if (filter === 'all') return posts;
+    if (filter === 'audio') return posts.filter((p) => p.kind === 'audio' || p.kind === 'podcast');
+    return posts.filter((p) => p.kind === filter);
+  }, [posts, filter]);
+
+  async function handleDelete(postId) {
+    if (!confirm('ይህን ፖስት ማጥፋት ይፈልጋሉ?')) return;
+    const { error } = await supabase.from('posts').delete().eq('id', postId);
+    if (!error && onDeleted) onDeleted(postId);
   }
 
   return (
-    <section className="space-y-5">
-      {posters.length > 0 && (
+    <div className="space-y-4">
+      {/* ራሱ የሚዞር የፖስተር ቦታ */}
+      {posters.length > 0 ? (
         <div className="space-y-2">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-[#0F2042]">
-              📢 ማስታወቂያ እና ፖስተሮች
-            </h2>
-            <span className="text-[11px] text-slate-500">ወደ ጎን ያንሸራትቱ →</span>
-          </div>
-          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2">
+          <div
+            ref={carouselRef}
+            className="flex overflow-x-auto snap-x snap-mandatory gap-3 no-scrollbar scroll-smooth"
+          >
             {posters.map((p) => (
-              <div
-                key={`poster-${p.id}`}
-                onClick={() => markSeen(p.id)}
-                className="snap-start shrink-0 w-72 sm:w-80 bg-white rounded-2xl border border-[#D4AF37]/50 shadow-sm p-3 space-y-2"
-              >
-                {p.file_path && (
-                  <MediaView path={p.file_path} allowDownload={Boolean(p.allow_download)} />
-                )}
-                <h3 className="font-bold text-sm text-[#0F2042] line-clamp-1">{p.title}</h3>
-                {p.body && (
-                  <p className="text-xs text-slate-600 line-clamp-2 whitespace-pre-wrap">{p.body}</p>
-                )}
-              </div>
+              <PosterSlide key={p.id} post={p} />
             ))}
           </div>
+          {posters.length > 1 && (
+            <div className="flex justify-center gap-1.5">
+              {posters.map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setSlideIdx(idx);
+                    carouselRef.current?.scrollTo({
+                      left: carouselRef.current.clientWidth * idx,
+                      behavior: 'smooth',
+                    });
+                  }}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === slideIdx ? 'w-5 bg-[#0F2042]' : 'w-1.5 bg-slate-300'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-2xl bg-gradient-to-r from-[#0F2042] to-[#1a3468] border-2 border-[#D4AF37]/60 p-4 text-white shadow-sm">
+          <span className="inline-block px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#0F2042] text-[10px] font-bold">
+            ✨ ውሉደ ያሬድ ዘ-ጃቴ
+          </span>
+          <p className="text-sm font-bold mt-1.5 text-[#D4AF37]">
+            የማኅበሩ ልዩ ፖስተሮች እና ማስታወቂያዎች
+          </p>
+          <p className="text-xs text-slate-200 mt-0.5">
+            አዲስ ፖስተር ሲለቀቅ እዚህ ላይ ራሱ እየተቀያየረ ይታያል።
+          </p>
         </div>
       )}
 
+      {/* የማጣሪያ ቁልፎች */}
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {[['all', 'ሁሉም'], ...KINDS].map(([k, l]) => (
+        {[
+          { key: 'all', label: 'ሁሉም' },
+          { key: 'audio', label: '🎧 የድምፅ ትምህርት' },
+          { key: 'photo', label: '🖼️ ፎቶ' },
+          { key: 'text', label: '📝 ጽሑፍ' },
+        ].map((tab) => (
           <button
-            key={k}
-            onClick={() => setKind(k)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 border transition ${
-              kind === k
-                ? 'bg-[#0F2042] text-[#D4AF37] border-[#0F2042] shadow-sm'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-[#D4AF37]'
+            key={tab.key}
+            type="button"
+            onClick={() => setFilter(tab.key)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
+              filter === tab.key
+                ? 'bg-[#0F2042] text-[#D4AF37] border-[#0F2042]'
+                : 'bg-white text-slate-700 border-slate-300'
             }`}
           >
-            {l}
+            {tab.label}
           </button>
         ))}
       </div>
 
-      {error && <p className="text-red-600 text-sm">{error}</p>}
-      {loading && <p className="text-slate-500 text-sm">በመጫን ላይ...</p>}
-      {!loading && posts.length === 0 && (
-        <p className="text-slate-600 text-sm">በዚህ ምድብ ምንም ትምህርት የለም።</p>
-      )}
+      {/* የልጥፎች ዝርዝር */}
+      {feedPosts.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-500">
+          ምንም ልጥፍ የለም።
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {feedPosts.map((post) => (
+            <article
+              key={post.id}
+              className="bg-white rounded-2xl border border-[#D4AF37]/35 p-4 shadow-sm space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-[#0F2042] bg-[#D4AF37]/25 px-2 py-0.5 rounded-md">
+                    {post.kind === 'audio' || post.kind === 'podcast'
+                      ? '🎧 የድምፅ ትምህርት'
+                      : post.kind === 'poster' || post.kind === 'announcement'
+                      ? '📢 ፖስተር'
+                      : post.kind === 'photo'
+                      ? '🖼️ ፎቶ'
+                      : '📝 ጽሑፍ'}
+                  </span>
+                  <h3 className="text-base font-bold text-[#0F2042] mt-1">{post.title}</h3>
+                  <p className="text-[11px] text-slate-400">
+                    {formatEthiopianDate(post.created_at, false)}
+                  </p>
+                </div>
 
-      <div className="space-y-4">
-        {posts.map((p) => (
-          <article
-            key={p.id}
-            onClick={() => markSeen(p.id)}
-            className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="inline-block px-2 py-0.5 rounded-md bg-[#0F2042]/10 text-[#0F2042] text-[10px] font-bold mb-1">
-                  {KIND_LABEL[p.kind] || p.kind}
-                </span>
-                <h3 className="font-bold text-base text-[#0F2042]">{p.title}</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  {new Date(p.created_at).toLocaleDateString()}
-                  {authors[p.author_id] ? ` · ${authors[p.author_id]}` : ''}
-                  {AUDIENCE_NOTE[p.audience] ? ` · ${AUDIENCE_NOTE[p.audience]}` : ''}
-                </p>
+                {isStaff && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(post.id)}
+                    className="text-xs text-red-600 hover:underline font-semibold shrink-0"
+                  >
+                    🗑️ አጥፋ
+                  </button>
+                )}
               </div>
-              {seen.has(p.id) && (
-                <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap">
-                  ✓ ታይቷል
-                </span>
+
+              {post.body && (
+                <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                  {post.body}
+                </p>
               )}
-            </div>
 
-            {p.cover_path && (
-              <MediaView path={p.cover_path} allowDownload={Boolean(p.allow_download)} />
-            )}
-
-            {p.body && (
-              <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">
-                {p.body}
-              </p>
-            )}
-
-            {p.file_path && (
-              <MediaView path={p.file_path} allowDownload={Boolean(p.allow_download)} />
-            )}
-          </article>
-        ))}
-      </div>
-    </section>
+              {(post.file_path || post.cover_path) && (
+                <MediaView
+                  path={post.file_path}
+                  coverPath={post.cover_path}
+                  kind={post.kind}
+                  title={post.title}
+                  allowDownload={!!post.allow_download}
+                />
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
