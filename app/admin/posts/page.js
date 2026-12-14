@@ -2,40 +2,35 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabase/client';
-import { KINDS, uploadMedia } from '../../../lib/media';
+import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
 
-const STAFF_ROLES = ['teacher', 'admin', 'main_admin'];
+const KINDS = [
+  { key: 'poster', label: '📢 ፖስተር (Auto-Slide)', desc: 'ከላይ ራሱ የሚዞር ፖስተር' },
+  { key: 'photo', label: '🖼️ ፎቶ', desc: 'ምስል እና መግለጫ' },
+  { key: 'audio', label: '🎧 የድምፅ ትምህርት', desc: 'ድምፅ + አማራጭ ከቨር ፎቶ' },
+  { key: 'text', label: '📝 ጽሑፍ ብቻ', desc: 'መልዕክት ወይም ማስታወቂያ' },
+];
 
 export default function AdminPostsPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [userId, setUserId] = useState(null);
+  const [kind, setKind] = useState('poster');
   const [title, setTitle] = useState('');
-  const [kind, setKind] = useState('podcast');
-  const [audience, setAudience] = useState('all');
   const [body, setBody] = useState('');
-  const [file, setFile] = useState(null);
-  const [coverFile, setCoverFile] = useState(null);
+  const [audience, setAudience] = useState('all');
   const [allowDownload, setAllowDownload] = useState(false);
 
-  const [posts, setPosts] = useState([]);
-  const [saving, setSaving] = useState(false);
+  const [mediaFile, setMediaFile] = useState(null);
+  const [coverFile, setCoverFile] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  async function loadPosts() {
-    const { data } = await supabase
-      .from('posts')
-      .select('id, title, kind, audience, allow_download, created_at')
-      .order('created_at', { ascending: false })
-      .limit(30);
-    if (data) setPosts(data);
-  }
-
   useEffect(() => {
-    async function init() {
+    (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
         router.replace('/login');
@@ -43,221 +38,255 @@ export default function AdminPostsPage() {
       }
       const { data: m } = await supabase
         .from('members')
-        .select('role')
+        .select('id, role')
         .eq('id', user.id)
         .maybeSingle();
-
-      if (!m || !STAFF_ROLES.includes(m.role)) {
+      if (!m || !['admin', 'main_admin', 'staff', 'teacher'].includes(m.role)) {
         router.replace('/');
         return;
       }
       setUserId(user.id);
-      loadPosts();
-    }
-    init();
+    })();
   }, [supabase, router]);
 
-  async function onSubmit(e) {
+  async function uploadToMedia(file, folder) {
+    const ext = file.name.split('.').pop() || 'bin';
+    const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const path = `${folder}/${safeName}`;
+    const { error } = await supabase.storage
+      .from('media')
+      .upload(path, file, { upsert: false, contentType: file.type || undefined });
+    if (error) throw error;
+    return path;
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setErr('');
     setMsg('');
+
+    if (!userId) return;
     if (!title.trim()) {
-      setErr('እባክዎ ርዕስ ያስገቡ።');
+      setErr('እባክዎ የልጥፉን ርዕስ ያስገቡ።');
+      return;
+    }
+    if ((kind === 'poster' || kind === 'photo' || kind === 'audio') && !mediaFile) {
+      setErr(
+        kind === 'audio'
+          ? 'እባክዎ የድምፅ ፋይል (MP3/M4A) ይምረጡ።'
+          : 'እባክዎ ፎቶ ወይም ፖስተር ምስል ይምረጡ።'
+      );
       return;
     }
 
-    setSaving(true);
+    setSubmitting(true);
     try {
       let filePath = null;
       let coverPath = null;
-      if (file) filePath = await uploadMedia(supabase, file, 'posts');
-      if (coverFile) coverPath = await uploadMedia(supabase, coverFile, 'posts');
 
-      const { error: insertErr } = await supabase.from('posts').insert({
+      if (mediaFile && kind !== 'text') {
+        filePath = await uploadToMedia(mediaFile, 'posts');
+      }
+      if (coverFile && kind === 'audio') {
+        coverPath = await uploadToMedia(coverFile, 'covers');
+      }
+
+      const { error: insErr } = await supabase.from('posts').insert({
         author_id: userId,
-        title: title.trim(),
         kind,
-        audience,
+        title: title.trim(),
         body: body.trim() || null,
+        audience,
         file_path: filePath,
         cover_path: coverPath,
         allow_download: allowDownload,
       });
 
-      if (insertErr) throw insertErr;
+      if (insErr) throw insErr;
 
       setTitle('');
       setBody('');
-      setFile(null);
+      setMediaFile(null);
       setCoverFile(null);
-      setAllowDownload(false);
-      setMsg('በትክክል ተለቋል!');
-      await loadPosts();
+      setMsg('ልጥፉ (ከፋይሉ ጋር) በትክክል ተለቋል!');
     } catch (error) {
-      setErr(error.message || 'መጫን አልተቻለም።');
+      setErr(error?.message || 'ልጥፉን መልቀቅ አልተቻለም።');
     } finally {
-      setSaving(false);
+      setSubmitting(false);
     }
   }
 
-  async function togglePostDownload(p) {
-    await supabase
-      .from('posts')
-      .update({ allow_download: !p.allow_download })
-      .eq('id', p.id);
-    await loadPosts();
-  }
-
-  async function deletePost(id) {
-    await supabase.from('posts').delete().eq('id', id);
-    await loadPosts();
-  }
-
-  const inputCls =
-    'w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]';
-
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-[#0F2042] text-white border-b-2 border-[#D4AF37] sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="px-2.5 py-1 rounded-lg bg-white/10 text-[#D4AF37] font-bold text-sm"
-          >
-            ←
-          </button>
-          <h1 className="text-base font-bold text-[#D4AF37]">ትምህርት እና ፖስተር መጫኛ</h1>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#f6f4ee] pb-24">
+      <PageHeader
+        title="አዲስ ልጥፍ / ትምህርት መልቀቂያ"
+        subtitle="ፖስተር፣ ፎቶ፣ የድምፅ ትምህርት ወይም ጽሑፍ"
+        fallbackHref="/admin"
+      />
 
-      <main className="max-w-3xl mx-auto px-4 py-5 space-y-6">
+      <main className="max-w-3xl mx-auto p-4">
         <form
-          onSubmit={onSubmit}
-          className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4"
+          onSubmit={handleSubmit}
+          className="bg-white rounded-2xl border-2 border-[#D4AF37]/50 p-5 shadow-sm space-y-5"
         >
-          <h2 className="text-sm font-bold text-[#0F2042]">አዲስ ትምህርት / ፖስተር ልቀቅ</h2>
-
-          <input
-            className={inputCls}
-            required
-            placeholder="ርዕስ (ለምሳሌ፦ የዕለቱ የቅኔ ትምህርት)"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <select className={inputCls} value={kind} onChange={(e) => setKind(e.target.value)}>
-              {KINDS.map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-
-            <select className={inputCls} value={audience} onChange={(e) => setAudience(e.target.value)}>
-              <option value="all">ለሁሉም አባላት</option>
-              <option value="ordained">ለካህናት / ዲያቆናት ብቻ</option>
-              <option value="not_ordained">ለምዕመናን ብቻ</option>
-            </select>
-          </div>
-
-          <textarea
-            className={inputCls}
-            rows={3}
-            placeholder="ማብራሪያ ወይም የትምህርቱ ጽሑፍ (አማራጭ)"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-
-          <div className="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-            <div>
-              <label className="block text-xs font-bold text-[#0F2042] mb-1">
-                ዋና ፋይል (ድምፅ፣ ቪዲዮ፣ PDF ወይም ፖስተር)
-              </label>
-              <input
-                type="file"
-                accept="audio/*,video/*,image/*,.pdf"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="text-xs text-slate-700 w-full"
-              />
+          {msg && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm font-semibold">
+              ✅ {msg}
             </div>
+          )}
+          {err && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-700 text-sm font-medium">
+              ⚠️ {err}
+            </div>
+          )}
 
-            <div>
-              <label className="block text-xs font-bold text-[#0F2042] mb-1">
-                የመምህር / የትምህርቱ ፎቶ (Cover Image — አማራጭ)
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-                className="text-xs text-slate-700 w-full"
-              />
+          {/* ግልጽ መስመር ያላቸው የልጥፍ ዓይነት አማራጮች */}
+          <div>
+            <label className="block text-sm font-bold text-[#0F2042] mb-2">
+              1. የልጥፍ ዓይነት ይምረጡ *
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              {KINDS.map((item) => {
+                const active = kind === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => {
+                      setKind(item.key);
+                      setMediaFile(null);
+                      setCoverFile(null);
+                      setErr('');
+                    }}
+                    className={`p-3 rounded-xl border-2 text-left transition ${
+                      active
+                        ? 'bg-[#0F2042] text-[#D4AF37] border-[#D4AF37] shadow-md'
+                        : 'bg-white text-slate-800 border-slate-300 hover:border-[#0F2042]/50'
+                    }`}
+                  >
+                    <div className="text-sm font-bold">{item.label}</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        active ? 'text-slate-200' : 'text-slate-500'
+                      }`}
+                    >
+                      {item.desc}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl border-2 border-[#0F2042]/20 bg-[#0F2042]/5 cursor-pointer">
-            <div>
-              <p className="text-sm font-bold text-[#0F2042]">
-                {allowDownload ? '🔓 ማውረድ / Offline ተፈቅዷል (ON)' : '🔒 በአፑ ውስጥ ብቻ (ማውረድ OFF)'}
-              </p>
-              <p className="text-xs text-slate-500">
-                ሲበራ አባላት ፋይሉን Offline ማስቀመጥና ማውረድ ይችላሉ
-              </p>
-            </div>
+          <div>
+            <label className="block text-sm font-bold text-[#0F2042] mb-1">
+              2. ርዕስ *
+            </label>
             <input
-              type="checkbox"
-              checked={allowDownload}
-              onChange={(e) => setAllowDownload(e.target.checked)}
-              className="w-5 h-5 accent-[#0F2042]"
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="የትምህርቱ ወይም የፖስተሩ ርዕስ"
+              className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-[#0F2042] outline-none text-sm"
             />
-          </label>
+          </div>
 
-          {err && <p className="text-red-600 text-xs font-semibold">{err}</p>}
-          {msg && <p className="text-emerald-700 text-xs font-semibold">{msg}</p>}
+          <div>
+            <label className="block text-sm font-bold text-[#0F2042] mb-1">
+              3. መግለጫ / ጽሑፍ
+            </label>
+            <textarea
+              rows={4}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="ዝርዝር ጽሑፍ እዚህ ይጻፉ..."
+              className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-300 focus:border-[#0F2042] outline-none text-sm"
+            />
+          </div>
+
+          {/* የፋይል መስቀያ ሳጥን */}
+          {kind !== 'text' && (
+            <div className="p-4 rounded-xl border-2 border-dashed border-[#0F2042]/40 bg-slate-50 space-y-3">
+              <label className="block text-sm font-bold text-[#0F2042]">
+                {kind === 'audio' ? '🎧 የድምፅ ፋይል ይምረጡ (MP3 / M4A) *' : '🖼️ ፎቶ / ፖስተር ይምረጡ *'}
+              </label>
+              <input
+                type="file"
+                accept={kind === 'audio' ? 'audio/*' : 'image/*'}
+                onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
+                className="block w-full text-sm text-slate-700 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-[#0F2042] file:text-[#D4AF37] file:font-bold"
+              />
+              {mediaFile && (
+                <p className="text-xs font-semibold text-emerald-700">
+                  ✅ የተመረጠ ፋይል፡ {mediaFile.name} ({Math.round(mediaFile.size / 1024)} KB)
+                </p>
+              )}
+
+              {kind === 'audio' && (
+                <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    🖼️ ለድምፅ ትምህርቱ ከቨር ፎቶ (አማራጭ)
+                  </label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
+                    className="block w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-200 file:text-slate-800 file:font-semibold"
+                  />
+                  {coverFile && (
+                    <p className="text-xs text-emerald-700">✅ ከቨር፡ {coverFile.name}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ተመልካች እና ማውረድ ፍቃድ */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                ለማን ይታይ?
+              </label>
+              <select
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-sm"
+              >
+                <option value="all">ለሁሉም አባላት</option>
+                <option value="ordained">ዲቁና/ክህነት ላላቸው ብቻ</option>
+                <option value="not_ordained">ዲቁና ለሌላቸው ብቻ</option>
+              </select>
+            </div>
+
+            <div className="flex items-center">
+              <label className="w-full flex items-center justify-between p-3 rounded-xl border-2 border-slate-300 bg-slate-50 cursor-pointer">
+                <div>
+                  <span className="text-xs font-bold text-[#0F2042] block">
+                    ⬇️ ማውረድ / Offline ይፈቀድ?
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    {allowDownload ? 'ON — አባላት ማውረድ ይችላሉ' : 'OFF — በአፑ ውስጥ ብቻ'}
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={allowDownload}
+                  onChange={(e) => setAllowDownload(e.target.checked)}
+                  className="w-5 h-5 accent-[#0F2042]"
+                />
+              </label>
+            </div>
+          </div>
 
           <button
             type="submit"
-            disabled={saving}
-            className="w-full py-3 rounded-xl bg-[#0F2042] hover:bg-[#162d5c] text-[#D4AF37] font-bold text-sm shadow disabled:opacity-60"
+            disabled={submitting}
+            className="w-full py-3 rounded-xl bg-[#0F2042] hover:bg-[#162d5c] text-[#D4AF37] font-bold shadow transition disabled:opacity-60"
           >
-            {saving ? 'በመጫን ላይ...' : 'ልቀቅ (Publish)'}
+            {submitting ? 'በመጫን ላይ... እባክዎ ይጠብቁ' : '🚀 ልጥፉን አሁን ልቀቅ'}
           </button>
         </form>
-
-        <section className="space-y-2.5">
-          <h2 className="text-sm font-bold text-[#0F2042]">የተለቀቁ ትምህርቶች ({posts.length})</h2>
-          {posts.map((p) => (
-            <div
-              key={p.id}
-              className="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-[#0F2042] truncate">{p.title}</p>
-                <p className="text-[11px] text-slate-500">
-                  {new Date(p.created_at).toLocaleDateString()} ·{' '}
-                  {p.allow_download ? '🔓 ማውረድ ይቻላል' : '🔒 አፑ ውስጥ ብቻ'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => togglePostDownload(p)}
-                  className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
-                >
-                  {p.allow_download ? 'ዝጋ' : 'ፍቀድ'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deletePost(p.id)}
-                  className="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold"
-                >
-                  አጥፋ
-                </button>
-              </div>
-            </div>
-          ))}
-        </section>
       </main>
 
       <BottomNav isStaff={true} />
