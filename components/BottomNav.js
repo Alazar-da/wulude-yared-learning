@@ -9,7 +9,7 @@ export default function BottomNav({ isStaff = false }) {
     { href: '/', label: 'ዋና ገጽ', icon: '🏠' },
     { href: '/chat', label: 'መወያያ', icon: '💬' },
     { href: '/quizzes', label: 'ፈተና', icon: '📝' },
-    { href: '/qa', label: 'ጥያቄ', icon: '❓' },
+    { href: '/questions', label: 'ጥያቄ', icon: '❓' },
     { href: '/profile', label: 'መገለጫ', icon: '👤' },
   ];
 
