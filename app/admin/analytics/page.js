@@ -1,183 +1,250 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { createClient } from '../../../lib/supabase/client';
-import { dateKey, nextSunday, ethTime, trimTime } from '../../../lib/time';
-import { KIND_LABEL } from '../../../lib/media';
+import PageHeader from '../../../components/PageHeader';
+import BottomNav from '../../../components/BottomNav';
+
+function countBy(items, getKey) {
+  const map = {};
+  items.forEach((item) => {
+    const raw = getKey(item);
+    const key = raw && String(raw).trim() ? String(raw).trim() : 'አልተገለጸም';
+    map[key] = (map[key] || 0) + 1;
+  });
+  return Object.entries(map).sort((a, b) => b[1] - a[1]);
+}
 
 export default function AdminAnalyticsPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
-  const [ready, setReady] = useState(false);
 
+  const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState([]);
-  const [posts, setPosts] = useState([]);
-  const [views, setViews] = useState([]);
-  const [schedules, setSchedules] = useState([]);
-  const [openPostId, setOpenPostId] = useState(null);
-
-  const [lessonDate, setLessonDate] = useState(() => dateKey(nextSunday()));
-  const [startTime, setStartTime] = useState('14:00');
-  const [note, setNote] = useState('');
-  const [msg, setMsg] = useState('');
-  const [err, setErr] = useState('');
-
-  async function loadAll() {
-    const [mRes, pRes, vRes, sRes] = await Promise.all([
-      supabase.from('members_public').select('id, full_name, parish, is_ordained'),
-      supabase.from('posts').select('id, title, kind, created_at').order('created_at', { ascending: false }).limit(25),
-      supabase.from('post_views').select('post_id, member_id'),
-      supabase.from('schedule_changes').select('*').order('lesson_date', { ascending: true }).limit(10),
-    ]);
-    if (mRes.data) setMembers(mRes.data);
-    if (pRes.data) setPosts(pRes.data);
-    if (vRes.data) setViews(vRes.data);
-    if (sRes.data) setSchedules(sRes.data);
-  }
+  const [counts, setCounts] = useState({
+    posts: 0,
+    quizzes: 0,
+    attempts: 0,
+    questions: 0,
+    chats: 0,
+  });
 
   useEffect(() => {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return router.replace('/login');
-
-      const { data: me } = await supabase.from('members').select('role, status').eq('id', user.id).maybeSingle();
-      if (!me || me.status !== 'approved' || !['admin', 'main_admin'].includes(me.role)) {
-        return router.replace('/');
+      if (!user) {
+        router.replace('/login');
+        return;
       }
-      setReady(true);
-      loadAll();
+      const { data: me } = await supabase
+        .from('members')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!me || !['admin', 'main_admin', 'staff', 'teacher'].includes(me.role)) {
+        router.replace('/');
+        return;
+      }
+
+      const [mRes, pRes, qRes, aRes, qaRes, cRes] = await Promise.all([
+        supabase.from('members').select('*').order('created_at', { ascending: false }),
+        supabase.from('posts').select('id', { count: 'exact', head: true }),
+        supabase.from('quizzes').select('id', { count: 'exact', head: true }),
+        supabase.from('quiz_attempts').select('id', { count: 'exact', head: true }),
+        supabase.from('questions').select('id', { count: 'exact', head: true }),
+        supabase.from('chat_messages').select('id', { count: 'exact', head: true }),
+      ]);
+
+      if (mRes.data) setMembers(mRes.data);
+      setCounts({
+        posts: pRes.count || 0,
+        quizzes: qRes.count || 0,
+        attempts: aRes.count || 0,
+        questions: qaRes.count || 0,
+        chats: cRes.count || 0,
+      });
+      setLoading(false);
     })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [supabase, router]);
 
-  async function saveSchedule(e) {
-    e.preventDefault();
-    setErr('');
-    setMsg('');
-    const { error: upErr } = await supabase
-      .from('schedule_changes')
-      .upsert({ lesson_date: lessonDate, start_time: startTime, note: note.trim() || null }, { onConflict: 'lesson_date' });
-    if (upErr) return setErr(upErr.message);
-    setNote('');
-    setMsg('የሰዓት ለውጡ ተቀምጧል!');
-    loadAll();
-  }
+  const approved = members.filter((m) => m.status === 'approved').length;
+  const pending = members.filter((m) => m.status === 'pending').length;
+  const ordained = members.filter((m) => m.is_ordained).length;
+  const students = members.filter((m) => m.status_type === 'student' || !m.employed).length;
+  const workers = members.filter((m) => m.status_type === 'worker' || m.employed).length;
+  const adults = members.filter((m) => (m.age ?? 0) >= 18).length;
+  const sundaySchool = members.filter((m) => m.is_sunday_school).length;
 
-  async function deleteSchedule(d) {
-    await supabase.from('schedule_changes').delete().eq('lesson_date', d);
-    setSchedules((list) => list.filter((s) => s.lesson_date !== d));
-  }
+  const workBreakdown = useMemo(
+    () =>
+      countBy(
+        members.filter((m) => m.status_type === 'worker' || m.employed),
+        (m) => m.work_field
+      ),
+    [members]
+  );
 
-  if (!ready) return <main className="p-6">በመጫን ላይ...</main>;
+  const talentBreakdown = useMemo(
+    () => countBy(members, (m) => m.talent || m.interests),
+    [members]
+  );
 
-  // በደብር ብዛት
-  const parishCounts = Object.entries(
-    members.reduce((acc, m) => {
-      acc[m.parish] = (acc[m.parish] || 0) + 1;
-      return acc;
-    }, {})
-  ).sort((a, b) => b[1] - a[1]);
+  const abinetBreakdown = useMemo(
+    () => countBy(members, (m) => m.abinet_school),
+    [members]
+  );
 
   return (
-    <main className="min-h-screen bg-amber-50 p-4">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-amber-900">Analytics እና የሰዓት ለውጥ</h1>
-          <Link href="/" className="text-sm text-amber-800 underline">← ወደ ዋናው ገጽ</Link>
-        </div>
+    <div className="min-h-screen bg-[#f6f4ee] pb-24">
+      <PageHeader
+        title="የማኅበሩ ትንታኔ (Analytics)"
+        subtitle="የአባላት ስብጥር፣ ተሰጥኦ እና እንቅስቃሴ"
+        fallbackHref="/admin"
+      />
 
-        {/* 1. የአንድ ቀን የሰዓት ለውጥ */}
-        <section className="bg-white rounded-xl shadow p-5 space-y-3">
-          <h2 className="font-bold text-amber-900">የአንድ ቀን የሰዓት ለውጥ (መደበኛው እሁድ 8:00 / 14:00)</h2>
-          <form onSubmit={saveSchedule} className="grid sm:grid-cols-3 gap-2">
-            <input type="date" required value={lessonDate} onChange={(e) => setLessonDate(e.target.value)}
-              className="border rounded-lg p-2.5 text-sm" />
-            <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)}
-              className="border rounded-lg p-2.5 text-sm" />
-            <input placeholder="ማስታወሻ (አማራጭ)" value={note} onChange={(e) => setNote(e.target.value)}
-              className="border rounded-lg p-2.5 text-sm" />
-            <button className="sm:col-span-3 bg-amber-800 text-white rounded-lg p-2.5 text-sm font-semibold">
-              የሰዓት ለውጡን አስቀምጥ
-            </button>
-          </form>
-          {err && <p className="text-red-600 text-sm">{err}</p>}
-          {msg && <p className="text-green-700 text-sm">{msg}</p>}
-
-          {schedules.length > 0 && (
-            <div className="space-y-1.5 pt-2 border-t">
-              {schedules.map((s) => (
-                <div key={s.lesson_date} className="flex items-center justify-between text-sm bg-amber-50 rounded p-2">
-                  <span>
-                    <b>{s.lesson_date}</b> — {ethTime(trimTime(s.start_time))}
-                    {s.note ? ` (${s.note})` : ''}
-                  </span>
-                  <button onClick={() => deleteSchedule(s.lesson_date)} className="text-xs text-red-700 underline">
-                    ሰርዝ
-                  </button>
+      <main className="max-w-3xl mx-auto p-4 space-y-4">
+        {loading ? (
+          <div className="bg-white rounded-2xl p-6 text-center text-sm text-slate-500">
+            መረጃ በመሰብሰብ ላይ...
+          </div>
+        ) : (
+          <>
+            {/* ዋና ቁጥሮች */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {[
+                { label: 'ጠቅላላ አባላት', value: members.length, color: 'bg-[#0F2042] text-[#D4AF37]' },
+                { label: 'የጸደቁ', value: approved, color: 'bg-emerald-50 text-emerald-800 border border-emerald-200' },
+                { label: 'ማጽደቂያ የሚጠብቁ', value: pending, color: 'bg-amber-50 text-amber-800 border border-amber-200' },
+                { label: 'ዲቁና / ክህነት', value: ordained, color: 'bg-white text-[#0F2042] border border-[#D4AF37]' },
+              ].map((card) => (
+                <div key={card.label} className={`rounded-2xl p-3.5 shadow-sm ${card.color}`}>
+                  <div className="text-2xl font-extrabold">{card.value}</div>
+                  <div className="text-[11px] font-semibold mt-0.5">{card.label}</div>
                 </div>
               ))}
             </div>
-          )}
-        </section>
 
-        {/* 2. በደብር የአባላት ብዛት */}
-        <section className="bg-white rounded-xl shadow p-5 space-y-2">
-          <h2 className="font-bold text-amber-900">የጸደቁ አባላት በደብር (ጠቅላላ፦ {members.length})</h2>
-          {parishCounts.length === 0 ? (
-            <p className="text-sm text-gray-500">ገና አባላት የሉም።</p>
-          ) : (
-            <ul className="grid sm:grid-cols-2 gap-2 text-sm">
-              {parishCounts.map(([parish, count]) => (
-                <li key={parish} className="flex justify-between bg-amber-50 rounded-lg px-3 py-2">
-                  <span>{parish}</span>
-                  <b>{count}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* 3. የፖስቶች እይታ */}
-        <section className="bg-white rounded-xl shadow p-5 space-y-3">
-          <h2 className="font-bold text-amber-900">የፖስቶች እይታ (ማን አየ / ማን ቀረ?)</h2>
-          {posts.length === 0 && <p className="text-sm text-gray-500">ገና ፖስት የለም።</p>}
-          {posts.map((p) => {
-            const seenIds = new Set(views.filter((v) => v.post_id === p.id).map((v) => v.member_id));
-            const seenList = members.filter((m) => seenIds.has(m.id));
-            const unseenList = members.filter((m) => !seenIds.has(m.id));
-            const open = openPostId === p.id;
-            return (
-              <div key={p.id} className="border rounded-lg p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-sm">{p.title}</p>
-                    <p className="text-xs text-gray-500">{KIND_LABEL[p.kind]} · ያዩት፦ {seenList.length} / {members.length}</p>
-                  </div>
-                  <button onClick={() => setOpenPostId(open ? null : p.id)} className="text-xs text-amber-800 underline">
-                    {open ? 'ዝጋ' : 'ዝርዝር እይ'}
-                  </button>
-                </div>
-                {open && (
-                  <div className="grid sm:grid-cols-2 gap-3 text-xs pt-2 border-t">
-                    <div>
-                      <p className="font-semibold text-green-800 mb-1">✓ ያዩት ({seenList.length})</p>
-                      <ul className="space-y-0.5 text-gray-700">
-                        {seenList.map((m) => <li key={m.id}>{m.full_name} ({m.parish})</li>)}
-                      </ul>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-amber-900 mb-1">⏳ ገና ያላዩ ({unseenList.length})</p>
-                      <ul className="space-y-0.5 text-gray-600">
-                        {unseenList.map((m) => <li key={m.id}>{m.full_name} ({m.parish})</li>)}
-                      </ul>
-                    </div>
-                  </div>
-                )}
+            {/* የትምህርት፣ የሥራ እና የአገልግሎት ስብጥር */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="bg-white rounded-2xl p-3 border border-slate-200">
+                <div className="text-lg font-bold text-[#0F2042]">{students}</div>
+                <div className="text-[11px] text-slate-600">🎓 ተማሪዎች</div>
               </div>
-            );
-          })}
-        </section>
-      </div>
-    </main>
+              <div className="bg-white rounded-2xl p-3 border border-slate-200">
+                <div className="text-lg font-bold text-[#0F2042]">{workers}</div>
+                <div className="text-[11px] text-slate-600">💼 ሠራተኞች</div>
+              </div>
+              <div className="bg-white rounded-2xl p-3 border border-slate-200">
+                <div className="text-lg font-bold text-[#0F2042]">{adults}</div>
+                <div className="text-[11px] text-slate-600">🪪 18+ ዓመት</div>
+              </div>
+              <div className="bg-white rounded-2xl p-3 border border-slate-200">
+                <div className="text-lg font-bold text-[#0F2042]">{sundaySchool}</div>
+                <div className="text-[11px] text-slate-600">⛪ ሰንበት ተማሪ</div>
+              </div>
+            </div>
+
+            {/* የመተግበሪያ እንቅስቃሴ */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-[#0F2042] mb-2">
+                📊 የመተግበሪያ እንቅስቃሴ
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
+                <div className="p-2 rounded-xl bg-slate-50">
+                  <b className="text-base block text-[#0F2042]">{counts.posts}</b>ልጥፎች
+                </div>
+                <div className="p-2 rounded-xl bg-slate-50">
+                  <b className="text-base block text-[#0F2042]">{counts.quizzes}</b>ፈተናዎች
+                </div>
+                <div className="p-2 rounded-xl bg-slate-50">
+                  <b className="text-base block text-[#0F2042]">{counts.attempts}</b>የተፈተኑ
+                </div>
+                <div className="p-2 rounded-xl bg-slate-50">
+                  <b className="text-base block text-[#0F2042]">{counts.questions}</b>ጥያቄዎች
+                </div>
+                <div className="p-2 rounded-xl bg-slate-50">
+                  <b className="text-base block text-[#0F2042]">{counts.chats}</b>መወያያዎች
+                </div>
+              </div>
+            </div>
+
+            {/* የሥራ ዘርፍ፣ ተሰጥኦ እና የአብነት ቤቶች */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="text-xs font-bold text-[#0F2042] mb-2">💼 የሥራ ዘርፎች</h3>
+                <ul className="space-y-1.5 text-xs">
+                  {workBreakdown.slice(0, 6).map(([k, v]) => (
+                    <li key={k} className="flex justify-between">
+                      <span className="text-slate-700 truncate pr-2">{k}</span>
+                      <b className="text-[#0F2042]">{v}</b>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="text-xs font-bold text-[#0F2042] mb-2">✨ ልዩ ተሰጥኦዎች</h3>
+                <ul className="space-y-1.5 text-xs">
+                  {talentBreakdown.slice(0, 6).map(([k, v]) => (
+                    <li key={k} className="flex justify-between">
+                      <span className="text-slate-700 truncate pr-2">{k}</span>
+                      <b className="text-[#0F2042]">{v}</b>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <h3 className="text-xs font-bold text-[#0F2042] mb-2">📖 4ቱ የአብነት ቤቶች</h3>
+                <ul className="space-y-1.5 text-xs">
+                  {abinetBreakdown.slice(0, 6).map(([k, v]) => (
+                    <li key={k} className="flex justify-between">
+                      <span className="text-slate-700 truncate pr-2">{k}</span>
+                      <b className="text-[#0F2042]">{v}</b>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* የቅርብ ጊዜ አባላት መረጃ */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h3 className="text-sm font-bold text-[#0F2042] mb-2">
+                👥 የአባላት ዝርዝር (ማን ምን አስገብቷል)
+              </h3>
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b text-slate-500">
+                    <th className="py-2 pr-2">ሙሉ ስም</th>
+                    <th className="py-2 pr-2">ሁኔታ</th>
+                    <th className="py-2 pr-2">ዘርፍ / ክፍል</th>
+                    <th className="py-2">ተሰጥኦ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {members.slice(0, 20).map((m) => (
+                    <tr key={m.id} className="border-b last:border-0">
+                      <td className="py-2 pr-2 font-semibold text-[#0F2042]">{m.full_name}</td>
+                      <td className="py-2 pr-2">
+                        {m.status === 'approved' ? '✅' : m.status === 'pending' ? '⏳' : '❌'}
+                      </td>
+                      <td className="py-2 pr-2 text-slate-700">
+                        {m.status_type === 'worker' || m.employed
+                          ? m.work_field || 'ሠራተኛ'
+                          : m.school_level || 'ተማሪ'}
+                      </td>
+                      <td className="py-2 text-slate-600">{m.talent || m.interests || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </main>
+
+      <BottomNav isStaff={true} />
+    </div>
   );
 }
