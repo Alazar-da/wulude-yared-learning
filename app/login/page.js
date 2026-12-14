@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '../../lib/supabase/client';
+import PasswordInput from '../../components/PasswordInput';
 
 export default function LoginPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -202,14 +203,9 @@ export default function LoginPage() {
                     </button>
                   )}
                 </div>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
+                <PasswordInput
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] text-slate-900"
                 />
               </div>
             )}
