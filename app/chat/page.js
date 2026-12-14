@@ -1,300 +1,494 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabase/client';
-import { BUCKET } from '../../lib/media';
+import { loadCache, saveCache } from '../../lib/offlineCache';
+import { formatEthiopianDate } from '../../lib/ethiopianDate';
+import PageHeader from '../../components/PageHeader';
 import BottomNav from '../../components/BottomNav';
 
-const STAFF_ROLES = ['teacher', 'admin', 'main_admin'];
-
-// ፎቶውን ከ200KB በታች በማሳነስ (Compress) ይልካል
-async function compressImage(file) {
-  const bitmap = await createImageBitmap(file);
-  const maxW = 1024;
-  const scale = bitmap.width > maxW ? maxW / bitmap.width : 1;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-
-  const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
-  const blob = await new Promise((resolve) =>
-    canvas.toBlob((b) => resolve(b), mime, 0.72)
-  );
-  return new File([blob], file.name, { type: mime });
+async function compressChatImage(file) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxDim = 1080;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        const r = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * r);
+        height = Math.round(height * r);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          URL.revokeObjectURL(url);
+          resolve(blob || file);
+        },
+        'image/jpeg',
+        0.72
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
 }
 
-function ChatImage({ path }) {
+function ChatMedia({ imagePath, audioPath }) {
   const supabase = useMemo(() => createClient(), []);
-  const [url, setUrl] = useState(null);
+  const [imgUrl, setImgUrl] = useState('');
+  const [audioUrl, setAudioUrl] = useState('');
 
   useEffect(() => {
-    let alive = true;
-    supabase.storage
-      .from(BUCKET)
-      .createSignedUrl(path, 3600)
-      .then(({ data }) => {
-        if (alive && data?.signedUrl) setUrl(data.signedUrl);
-      });
-    return () => { alive = false; };
-  }, [path, supabase]);
+    let active = true;
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
+    (async () => {
+      if (imagePath) {
+        const { data } = await supabase.storage.from('media').createSignedUrl(imagePath, 3600);
+        if (data?.signedUrl && active) setImgUrl(data.signedUrl);
+      }
+      if (audioPath) {
+        const { data } = await supabase.storage.from('media').createSignedUrl(audioPath, 3600);
+        if (data?.signedUrl && active) setAudioUrl(data.signedUrl);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [imagePath, audioPath, supabase]);
 
-  if (!url) return <p className="text-[11px] opacity-70">ፎቶ በመጫን ላይ...</p>;
   return (
-    <div className="space-y-1">
-      <img src={url} alt="" className="max-h-60 rounded-xl object-cover" />
-      <a
-        href={url}
-        download
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-block text-[10px] underline opacity-80"
-      >
-        ⬇️ ፎቶውን አውርድ
-      </a>
+    <div className="space-y-1.5 mt-1">
+      {imgUrl && (
+        <div>
+          <img
+            src={imgUrl}
+            alt="የመወያያ ፎቶ"
+            className="max-h-60 rounded-xl border border-slate-200 object-cover"
+          />
+          <a
+            href={imgUrl}
+            download="chat-image.jpg"
+            className="inline-block text-[10px] underline mt-0.5 opacity-80"
+          >
+            ⬇️ አውርድ
+          </a>
+        </div>
+      )}
+      {audioUrl && (
+        <audio controls src={audioUrl} className="w-full max-w-[240px] h-9" />
+      )}
     </div>
   );
 }
 
 export default function ChatPage() {
   const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
   const bottomRef = useRef(null);
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
 
-  const [member, setMember] = useState(null);
-  const [messages, setMessages] = useState([]);
-  const [names, setNames] = useState({});
+  const [me, setMe] = useState(() => loadCache('home_member', null));
+  const [messages, setMessages] = useState(() => loadCache('chat_messages', []));
+  const [profiles, setProfiles] = useState(() => loadCache('chat_profiles', {}));
   const [text, setText] = useState('');
-  const [imageFile, setImageFile] = useState(null);
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [err, setErr] = useState('');
 
-  async function loadMessages() {
-    const { data } = await supabase
+  async function fetchMessages() {
+    if (typeof window !== 'undefined' && !window.navigator.onLine) return;
+    const { data: msgs, error: mErr } = await supabase
       .from('chat_messages')
-      .select('*')
+      .select('id, sender_id, body, image_path, audio_path, created_at')
       .order('created_at', { ascending: true })
-      .limit(100);
+      .limit(80);
 
-    if (!data) return;
-    setMessages(data);
+    if (mErr) {
+      setErr(mErr.message);
+      return;
+    }
 
-    const ids = [...new Set(data.map((m) => m.sender_id).filter(Boolean))];
-    if (ids.length) {
-      const { data: pub } = await supabase
-        .from('members_public')
-        .select('id, full_name, is_ordained')
-        .in('id', ids);
-      if (pub) {
-        setNames(Object.fromEntries(pub.map((x) => [x.id, x])));
-      }
+    if (msgs) {
+      setMessages(msgs);
+      saveCache('chat_messages', msgs);
+    }
+
+    const { data: pubs } = await supabase
+      .from('members_public')
+      .select('id, full_name, role');
+    if (pubs) {
+      const map = {};
+      pubs.forEach((p) => {
+        map[p.id] = p;
+      });
+      setProfiles(map);
+      saveCache('chat_profiles', map);
     }
   }
 
   useEffect(() => {
-    let alive = true;
-    let timer = null;
+    let channel = null;
 
-    async function init() {
+    (async () => {
+      if (typeof window !== 'undefined' && !window.navigator.onLine) return;
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        router.replace('/login');
-        return;
+      if (user) {
+        const { data: m } = await supabase
+          .from('members')
+          .select('*')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (m) {
+          setMe(m);
+          saveCache('home_member', m);
+        }
       }
-      const { data: m } = await supabase
-        .from('members')
-        .select('id, full_name, role, status')
-        .eq('id', user.id)
-        .maybeSingle();
+      await fetchMessages();
 
-      if (!alive) return;
-      if (!m || m.status !== 'approved') {
-        router.replace('/');
-        return;
-      }
-      setMember(m);
-      await loadMessages();
-      timer = setInterval(loadMessages, 6000);
-    }
+      channel = supabase
+        .channel('public:chat_messages')
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'chat_messages' },
+          () => {
+            fetchMessages();
+          }
+        )
+        .subscribe();
+    })();
 
-    init();
     return () => {
-      alive = false;
-      if (timer) clearInterval(timer);
+      if (channel) supabase.removeChannel(channel);
     };
-  }, [supabase, router]);
+  }, [supabase]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
 
-  async function onSend(e) {
+  async function sendText(e) {
     e.preventDefault();
     setErr('');
-    if (!text.trim() && !imageFile) return;
+    const clean = text.trim();
+    if (!clean || !me?.id) return;
+    if (typeof window !== 'undefined' && !window.navigator.onLine) {
+      setErr('መልዕክት ለመላክ ኢንተርኔት ያስፈልጋል።');
+      return;
+    }
 
     setSending(true);
-    try {
-      let imagePath = null;
-      if (imageFile) {
-        const compressed = await compressImage(imageFile);
-        const ext = compressed.type === 'image/png' ? 'png' : 'jpg';
-        const path = `chat/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from(BUCKET)
-          .upload(path, compressed, { contentType: compressed.type });
-        if (upErr) throw upErr;
-        imagePath = path;
-      }
+    const { data, error: insErr } = await supabase
+      .from('chat_messages')
+      .insert({
+        sender_id: me.id,
+        body: clean,
+      })
+      .select('id, sender_id, body, image_path, audio_path, created_at')
+      .single();
 
-      const { error: insErr } = await supabase.from('chat_messages').insert({
-        sender_id: member.id,
-        body: text.trim() || null,
-        image_path: imagePath,
-      });
+    if (insErr) {
+      setErr(insErr.message || 'መልዕክት መላክ አልተቻለም።');
+      setSending(false);
+      return;
+    }
+
+    setText('');
+    if (data) {
+      const next = [...messages, data];
+      setMessages(next);
+      saveCache('chat_messages', next);
+    }
+    setSending(false);
+  }
+
+  async function handleImagePick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !me?.id) return;
+    setErr('');
+    setSending(true);
+    try {
+      const compressed = await compressChatImage(file);
+      const path = `chat/${me.id}/${Date.now()}.jpg`;
+      const { error: upErr } = await supabase.storage
+        .from('media')
+        .upload(path, compressed, { contentType: 'image/jpeg' });
+      if (upErr) throw upErr;
+
+      const { data, error: insErr } = await supabase
+        .from('chat_messages')
+        .insert({
+          sender_id: me.id,
+          body: text.trim() || '📷 ፎቶ',
+          image_path: path,
+        })
+        .select('id, sender_id, body, image_path, audio_path, created_at')
+        .single();
       if (insErr) throw insErr;
 
       setText('');
-      setImageFile(null);
-      await loadMessages();
+      if (data) {
+        const next = [...messages, data];
+        setMessages(next);
+        saveCache('chat_messages', next);
+      }
     } catch (error) {
-      setErr(error.message || 'መልእክቱን መላክ አልተቻለም።');
+      setErr(error?.message || 'ፎቶ መላክ አልተቻለም።');
     } finally {
       setSending(false);
     }
   }
 
-  async function deleteMsg(id) {
-    await supabase.from('chat_messages').delete().eq('id', id);
-    await loadMessages();
+  async function handleAudioPick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !me?.id) return;
+    setErr('');
+    setSending(true);
+    try {
+      const ext = file.name.split('.').pop() || 'mp3';
+      const path = `chat/${me.id}/audio_${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('media').upload(path, file);
+      if (upErr) throw upErr;
+
+      const { data, error: insErr } = await supabase
+        .from('chat_messages')
+        .insert({
+          sender_id: me.id,
+          body: '🎧 የድምፅ መልዕክት',
+          audio_path: path,
+        })
+        .select('id, sender_id, body, image_path, audio_path, created_at')
+        .single();
+      if (insErr) throw insErr;
+
+      if (data) {
+        const next = [...messages, data];
+        setMessages(next);
+        saveCache('chat_messages', next);
+      }
+    } catch (error) {
+      setErr(error?.message || 'ድምፅ መላክ አልተቻለም።');
+    } finally {
+      setSending(false);
+    }
   }
 
-  if (!member) {
-    return (
-      <div className="min-h-screen bg-[#0F2042] flex items-center justify-center text-[#D4AF37] font-bold">
-        በመጫን ላይ...
-      </div>
-    );
+  async function toggleVoiceRecord() {
+    setErr('');
+    if (recording) {
+      recorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        if (!blob.size || !me?.id) return;
+        setSending(true);
+        try {
+          const path = `chat/${me.id}/voice_${Date.now()}.webm`;
+          const { error: upErr } = await supabase.storage
+            .from('media')
+            .upload(path, blob, { contentType: 'audio/webm' });
+          if (upErr) throw upErr;
+
+          const { data, error: insErr } = await supabase
+            .from('chat_messages')
+            .insert({
+              sender_id: me.id,
+              body: '🎤 የድምፅ መልዕክት',
+              audio_path: path,
+            })
+            .select('id, sender_id, body, image_path, audio_path, created_at')
+            .single();
+          if (insErr) throw insErr;
+
+          if (data) {
+            const next = [...messages, data];
+            setMessages(next);
+            saveCache('chat_messages', next);
+          }
+        } catch (error) {
+          setErr(error?.message || 'የድምፅ መልዕክት መላክ አልተቻለም።');
+        } finally {
+          setSending(false);
+        }
+      };
+      recorderRef.current = rec;
+      rec.start();
+      setRecording(true);
+    } catch {
+      setErr('ማይክሮፎን መክፈት አልተቻለም (ፈቃድ ይስጡ ወይም የድምፅ ፋይል 📎 ይጠቀሙ)።');
+    }
   }
 
-  const isStaff = STAFF_ROLES.includes(member.role);
+  async function handleDelete(msgId) {
+    const { error: delErr } = await supabase.from('chat_messages').delete().eq('id', msgId);
+    if (!delErr) {
+      const next = messages.filter((m) => m.id !== msgId);
+      setMessages(next);
+      saveCache('chat_messages', next);
+    }
+  }
+
+  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
 
   return (
-    <div className="min-h-screen bg-[#ece8dc] flex flex-col pb-32">
-      <header className="bg-[#0F2042] text-white border-b-2 border-[#D4AF37] sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.back()}
-              className="px-2.5 py-1 rounded-lg bg-white/10 text-[#D4AF37] font-bold text-sm"
-            >
-              ←
-            </button>
-            <div>
-              <h1 className="text-base font-bold text-[#D4AF37]">የማኅበሩ መወያያ (Group Chat)</h1>
-              <p className="text-[11px] text-slate-300">ውሉደ ያሬድ ዘ-ጃቴ</p>
-            </div>
+    <div className="min-h-screen bg-[#ece8dd] flex flex-col pb-32">
+      <PageHeader
+        title="የማኅበሩ መወያያ"
+        subtitle="ለሁሉም የማኅበሩ አባላት ክፍት"
+      />
+
+      {err && (
+        <div className="max-w-3xl mx-auto w-full px-3 pt-2">
+          <div className="p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-700 text-xs">
+            ⚠️ {err}
           </div>
-          <img
-            src="/logo.jpeg"
-            alt=""
-            className="w-9 h-9 rounded-full object-cover border border-[#D4AF37] bg-white"
-          />
         </div>
-      </header>
+      )}
 
-      <main className="max-w-3xl w-full mx-auto flex-1 px-3 py-4 space-y-2.5">
-        {messages.length === 0 && (
-          <p className="text-center text-xs text-slate-500 py-8">
-            ገና ምንም መልእክት የለም። የመጀመሪያውን ሰላምታ ይላኩ!
-          </p>
-        )}
-
-        {messages.map((m) => {
-          const mine = m.sender_id === member.id;
-          const sender = names[m.sender_id];
-          return (
-            <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+      <main className="flex-1 max-w-3xl w-full mx-auto p-3 space-y-2.5 overflow-y-auto">
+        {messages.length === 0 ? (
+          <div className="bg-white/80 rounded-2xl p-6 text-center text-sm text-slate-500 mt-6">
+            ገና መልዕክት የለም። የመጀመሪያውን ሰላምታ ይላኩ!
+          </div>
+        ) : (
+          messages.map((m) => {
+            const isMine = m.sender_id === me?.id;
+            const sender = profiles[m.sender_id];
+            return (
               <div
-                className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-sm space-y-1 ${
-                  mine
-                    ? 'bg-[#0F2042] text-white rounded-br-sm'
-                    : 'bg-white text-slate-900 border border-slate-200 rounded-bl-sm'
-                }`}
+                key={m.id}
+                className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <span
-                    className={`text-[11px] font-bold ${
-                      mine ? 'text-[#D4AF37]' : 'text-[#0F2042]'
+                <div
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2 shadow-sm ${
+                    isMine
+                      ? 'bg-[#0F2042] text-white rounded-br-sm'
+                      : 'bg-white text-slate-900 border border-slate-200 rounded-bl-sm'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3 mb-0.5">
+                    <span
+                      className={`text-[11px] font-bold ${
+                        isMine ? 'text-[#D4AF37]' : 'text-[#0F2042]'
+                      }`}
+                    >
+                      {sender?.full_name || 'አባል'}
+                    </span>
+                    {(isMine || isStaff) && (
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(m.id)}
+                        className="text-[10px] opacity-60 hover:opacity-100"
+                      >
+                        🗑️
+                      </button>
+                    )}
+                  </div>
+
+                  {m.body && (
+                    <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>
+                  )}
+
+                  {(m.image_path || m.audio_path) && (
+                    <ChatMedia imagePath={m.image_path} audioPath={m.audio_path} />
+                  )}
+
+                  <p
+                    className={`text-[9px] mt-1 text-right ${
+                      isMine ? 'text-slate-300' : 'text-slate-400'
                     }`}
                   >
-                    {sender?.full_name || 'አባል'}
-                    {sender?.is_ordained ? ' · ዲያቆን' : ''}
-                  </span>
-                  {(mine || isStaff) && (
-                    <button
-                      type="button"
-                      onClick={() => deleteMsg(m.id)}
-                      className="text-[10px] opacity-60 hover:opacity-100"
-                    >
-                      ✕
-                    </button>
-                  )}
+                    {formatEthiopianDate(m.created_at, false)}
+                  </p>
                 </div>
-
-                {m.image_path && <ChatImage path={m.image_path} />}
-                {m.body && <p className="text-sm whitespace-pre-wrap break-words">{m.body}</p>}
-                <p className="text-[10px] opacity-60 text-right">
-                  {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </p>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
         <div ref={bottomRef} />
       </main>
 
+      {/* መልዕክት መላኪያ ባር */}
       <form
-        onSubmit={onSend}
-        className="fixed bottom-14 inset-x-0 bg-white border-t border-slate-200 px-3 py-2 z-30"
+        onSubmit={sendText}
+        className="fixed bottom-[60px] inset-x-0 z-30 bg-white border-t border-slate-300 px-2 py-2"
       >
-        <div className="max-w-3xl mx-auto space-y-1">
-          {err && <p className="text-red-600 text-xs">{err}</p>}
-          {imageFile && (
-            <p className="text-[11px] text-[#0F2042] font-semibold">
-              📷 የተመረጠ ፎቶ፦ {imageFile.name}{' '}
-              <button type="button" onClick={() => setImageFile(null)} className="text-red-600 underline ml-2">
-                አጥፋ
-              </button>
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <label className="px-2.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm cursor-pointer shrink-0">
-              📷
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => setImageFile(e.target.files?.[0] || null)}
-              />
-            </label>
+        <div className="max-w-3xl mx-auto flex items-center gap-1.5">
+          <label
+            title="ፎቶ ላክ"
+            className="w-9 h-9 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center cursor-pointer text-base shrink-0"
+          >
+            📷
             <input
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="መልእክት ይጻፉ..."
-              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
-            />
-            <button
-              type="submit"
+              type="file"
+              accept="image/*"
+              onChange={handleImagePick}
               disabled={sending}
-              className="px-4 py-2 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold text-sm shrink-0 disabled:opacity-60"
-            >
-              {sending ? '...' : 'ላክ'}
-            </button>
-          </div>
+              className="hidden"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={toggleVoiceRecord}
+            disabled={sending}
+            title="ድምፅ ቅዳ"
+            className={`w-9 h-9 rounded-full border flex items-center justify-center text-base shrink-0 ${
+              recording
+                ? 'bg-red-600 text-white border-red-700 animate-pulse'
+                : 'bg-slate-100 border-slate-300 text-slate-700'
+            }`}
+          >
+            {recording ? '⏹️' : '🎤'}
+          </button>
+
+          <label
+            title="የድምፅ ፋይል ላክ"
+            className="w-9 h-9 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center cursor-pointer text-base shrink-0"
+          >
+            📎
+            <input
+              type="file"
+              accept="audio/*"
+              onChange={handleAudioPick}
+              disabled={sending}
+              className="hidden"
+            />
+          </label>
+
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={recording ? 'ድምፅ እየተቀዳ ነው...' : 'መልዕክት ይጻፉ...'}
+            disabled={sending || recording}
+            className="flex-1 px-3.5 py-2 rounded-full border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+          />
+
+          <button
+            type="submit"
+            disabled={sending || !text.trim()}
+            className="px-4 py-2 rounded-full bg-[#0F2042] text-[#D4AF37] text-sm font-bold disabled:opacity-50 shrink-0"
+          >
+            {sending ? '...' : 'ላክ'}
+          </button>
         </div>
       </form>
 
