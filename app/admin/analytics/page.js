@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../../lib/supabase/client';
+import { formatEthiopianDate } from '../../../lib/ethiopianDate';
 import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
 
@@ -21,12 +22,15 @@ export default function AdminAnalyticsPage() {
 
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState([]);
+  const [attempts, setAttempts] = useState([]);
+  const [quizzesMap, setQuizzesMap] = useState({});
   const [counts, setCounts] = useState({
     posts: 0,
     quizzes: 0,
     attempts: 0,
     questions: 0,
     chats: 0,
+    views: 0,
   });
 
   useEffect(() => {
@@ -47,26 +51,43 @@ export default function AdminAnalyticsPage() {
         return;
       }
 
-      const [mRes, pRes, qRes, aRes, qaRes, cRes] = await Promise.all([
+      const [mRes, pRes, qRes, aRes, qaRes, cRes, vRes] = await Promise.all([
         supabase.from('members').select('*').order('created_at', { ascending: false }),
         supabase.from('posts').select('id', { count: 'exact', head: true }),
-        supabase.from('quizzes').select('id', { count: 'exact', head: true }),
-        supabase.from('quiz_attempts').select('id', { count: 'exact', head: true }),
+        supabase.from('quizzes').select('id, title'),
+        supabase.from('quiz_attempts').select('*').order('created_at', { ascending: false }).limit(30),
         supabase.from('questions').select('id', { count: 'exact', head: true }),
         supabase.from('chat_messages').select('id', { count: 'exact', head: true }),
+        supabase.from('post_views').select('post_id', { count: 'exact', head: true }),
       ]);
 
       if (mRes.data) setMembers(mRes.data);
+      if (aRes.data) setAttempts(aRes.data);
+      const qMap = {};
+      (qRes.data || []).forEach((qz) => {
+        qMap[qz.id] = qz.title;
+      });
+      setQuizzesMap(qMap);
+
       setCounts({
         posts: pRes.count || 0,
-        quizzes: qRes.count || 0,
-        attempts: aRes.count || 0,
+        quizzes: (qRes.data || []).length,
+        attempts: (aRes.data || []).length,
         questions: qaRes.count || 0,
         chats: cRes.count || 0,
+        views: vRes.count || 0,
       });
       setLoading(false);
     })();
   }, [supabase, router]);
+
+  const memberById = useMemo(() => {
+    const map = {};
+    members.forEach((m) => {
+      map[m.id] = m;
+    });
+    return map;
+  }, [members]);
 
   const approved = members.filter((m) => m.status === 'approved').length;
   const pending = members.filter((m) => m.status === 'pending').length;
@@ -99,7 +120,7 @@ export default function AdminAnalyticsPage() {
     <div className="min-h-screen bg-[#f6f4ee] pb-24">
       <PageHeader
         title="የማኅበሩ ትንታኔ (Analytics)"
-        subtitle="የአባላት ስብጥር፣ ተሰጥኦ እና እንቅስቃሴ"
+        subtitle="የአባላት ስብጥር፣ የፈተና ተሳትፎ እና እንቅስቃሴ"
         fallbackHref="/admin"
       />
 
@@ -110,7 +131,6 @@ export default function AdminAnalyticsPage() {
           </div>
         ) : (
           <>
-            {/* ዋና ቁጥሮች */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {[
                 { label: 'ጠቅላላ አባላት', value: members.length, color: 'bg-[#0F2042] text-[#D4AF37]' },
@@ -125,7 +145,6 @@ export default function AdminAnalyticsPage() {
               ))}
             </div>
 
-            {/* የትምህርት፣ የሥራ እና የአገልግሎት ስብጥር */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="bg-white rounded-2xl p-3 border border-slate-200">
                 <div className="text-lg font-bold text-[#0F2042]">{students}</div>
@@ -145,14 +164,16 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            {/* የመተግበሪያ እንቅስቃሴ */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <h2 className="text-sm font-bold text-[#0F2042] mb-2">
                 📊 የመተግበሪያ እንቅስቃሴ
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs">
                 <div className="p-2 rounded-xl bg-slate-50">
                   <b className="text-base block text-[#0F2042]">{counts.posts}</b>ልጥፎች
+                </div>
+                <div className="p-2 rounded-xl bg-slate-50">
+                  <b className="text-base block text-[#0F2042]">{counts.views}</b>እይታዎች
                 </div>
                 <div className="p-2 rounded-xl bg-slate-50">
                   <b className="text-base block text-[#0F2042]">{counts.quizzes}</b>ፈተናዎች
@@ -169,7 +190,6 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            {/* የሥራ ዘርፍ፣ ተሰጥኦ እና የአብነት ቤቶች */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
                 <h3 className="text-xs font-bold text-[#0F2042] mb-2">💼 የሥራ ዘርፎች</h3>
@@ -208,7 +228,45 @@ export default function AdminAnalyticsPage() {
               </div>
             </div>
 
-            {/* የቅርብ ጊዜ አባላት መረጃ */}
+            {/* የፈተና ተሳትፎ እና ውጤቶች */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+              <h3 className="text-sm font-bold text-[#0F2042] mb-2">
+                📝 ፈተና የሰሩ አባላት ({attempts.length})
+              </h3>
+              {attempts.length === 0 ? (
+                <p className="text-xs text-slate-500">ገና ፈተና የሰራ አባል የለም።</p>
+              ) : (
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="border-b text-slate-500">
+                      <th className="py-2 pr-2">አባል</th>
+                      <th className="py-2 pr-2">ፈተና</th>
+                      <th className="py-2 pr-2">ውጤት</th>
+                      <th className="py-2">ቀን</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {attempts.map((a) => (
+                      <tr key={a.id} className="border-b last:border-0">
+                        <td className="py-2 pr-2 font-semibold text-[#0F2042]">
+                          {memberById[a.member_id]?.full_name || 'አባል'}
+                        </td>
+                        <td className="py-2 pr-2 text-slate-700">
+                          {quizzesMap[a.quiz_id] || `ፈተና #${a.quiz_id}`}
+                        </td>
+                        <td className="py-2 pr-2 font-bold text-emerald-700">
+                          {a.score} / {a.total}
+                        </td>
+                        <td className="py-2 text-slate-500">
+                          {formatEthiopianDate(a.created_at, false)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
               <h3 className="text-sm font-bold text-[#0F2042] mb-2">
                 👥 የአባላት ዝርዝር (ማን ምን አስገብቷል)
@@ -223,11 +281,11 @@ export default function AdminAnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {members.slice(0, 20).map((m) => (
+                  {members.slice(0, 25).map((m) => (
                     <tr key={m.id} className="border-b last:border-0">
                       <td className="py-2 pr-2 font-semibold text-[#0F2042]">{m.full_name}</td>
                       <td className="py-2 pr-2">
-                        {m.status === 'approved' ? '✅' : m.status === 'pending' ? '⏳' : '❌'}
+                        {m.status === 'approved' ? '✅' : m.status === 'pending' ? '⏳' : '🚫'}
                       </td>
                       <td className="py-2 pr-2 text-slate-700">
                         {m.status_type === 'worker' || m.employed
