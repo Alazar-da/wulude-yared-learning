@@ -148,6 +148,17 @@ export default function HomeScreen() {
           </Pressable>
         </Link>
 
+        <Link href="/gatherings" asChild>
+          <Pressable style={{ borderRadius: 16, backgroundColor: C.navy, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text style={{ fontSize: 20 }}>🤝</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: C.gold }}>ስብሰባዎች እና መገኘት</Text>
+              <Text style={{ fontSize: 12, color: C.slate200 }}>የሚመጡ መርሐ ግብሮች፣ "ተገኝቻለሁ" እና የመገኘት ታሪክዎ</Text>
+            </View>
+            <Text style={{ color: C.gold, fontWeight: '700' }}>→</Text>
+          </Pressable>
+        </Link>
+
         {announcements.length > 0 && (
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

@@ -94,7 +94,7 @@ export default function ZemaDetail() {
         right={
           z && (
             <Pressable onPress={() => setFav(toggleFavorite(zid).includes(zid))} style={{ padding: 6 }} accessibilityLabel="ወደ የተወደዱ">
-              <Text style={{ fontSize: 22 }}>{fav ? '⭐' : '☆'}</Text>
+              <Text style={{ fontSize: 22, color: C.gold }}>{fav ? '⭐' : '☆'}</Text>
             </Pressable>
           )
         }

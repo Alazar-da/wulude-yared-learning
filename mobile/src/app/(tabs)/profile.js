@@ -93,7 +93,7 @@ export default function ProfileScreen() {
       christian_name: form.christian_name.trim() || null,
       phone: form.phone.trim(),
       telegram: form.telegram.trim() || null,
-      parish: form.parish.trim() || null,
+      parish: form.parish.trim() || 'የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል', // parish ባዶ መሆን አይችልም (not null)
       is_ordained: form.is_ordained,
       status_type: form.status_type,
       employed: form.status_type === 'worker',

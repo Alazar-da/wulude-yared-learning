@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { isStaffRole } from '../../lib/supabase';
 import { C } from '../../lib/theme';
@@ -14,6 +15,7 @@ function Icon({ emoji, focused }) {
 // ዋናው የታችኛው መምሪያ (BottomNav) — ከመግባት በኋላ ያሉ ገጾች
 export default function TabsLayout() {
   const { session, member, loading, memberMissing, signOut } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const rejected = member?.status === 'rejected';
   useEffect(() => {
@@ -37,11 +39,12 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: C.navy, borderTopColor: C.gold, borderTopWidth: 2 },
+        // ቁመቱ በቂ ካልሆነ የታቦቹ ስሞች ይቆረጣሉ
+        tabBarStyle: { backgroundColor: C.navy, borderTopColor: C.gold, borderTopWidth: 2, height: 64 + insets.bottom, paddingBottom: insets.bottom },
         tabBarActiveTintColor: C.navy,
         tabBarInactiveTintColor: C.slate200,
         tabBarActiveBackgroundColor: C.gold,
-        tabBarItemStyle: { borderRadius: 12, marginHorizontal: 2, marginVertical: 4 },
+        tabBarItemStyle: { borderRadius: 12, marginHorizontal: 2, marginVertical: 5, paddingVertical: 2 },
         tabBarLabelStyle: { fontSize: 10, fontWeight: '700' },
       }}
     >

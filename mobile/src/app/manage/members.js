@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { supabase, signedUrl } from '../../lib/supabase';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { supabase, signedUrl, isAdminRole } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
@@ -32,6 +33,7 @@ function Detail({ label, value }) {
 
 function MembersList() {
   const { member: me } = useAuth();
+  const router = useRouter();
   const [members, setMembers] = useState([]);
   const [tab, setTab] = useState('pending');
   const [search, setSearch] = useState('');
@@ -48,9 +50,28 @@ function MembersList() {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    load().catch(() => setLoading(false));
-  }, [load]);
+  // ከማስተካከያ ገጽ ሲመለሱ ዝርዝሩ ይታደሳል
+  useFocusEffect(
+    useCallback(() => {
+      load().catch(() => setLoading(false));
+    }, [load])
+  );
+
+  function canDelete(m) {
+    if (m.id === me?.id || m.role === 'main_admin') return false;
+    if (me?.role === 'main_admin') return true;
+    return isAdminRole(me?.role) && ['member', 'teacher', 'staff'].includes(m.role || 'member');
+  }
+
+  async function remove(m) {
+    setErr('');
+    setMsg('');
+    if (!(await confirmAsync(`"${m.full_name}" ከአባላት ዝርዝር ሙሉ በሙሉ ይጥፋ? የመገኘት መዝገቡና የፈተና ውጤቱም አብሮ ይጠፋል። ይህ ሊመለስ አይችልም።`, 'አጥፋ'))) return;
+    const { error } = await supabase.from('members').delete().eq('id', m.id);
+    if (error) return setErr(error.message || 'ማጥፋት አልተቻለም።');
+    setMembers((prev) => prev.filter((x) => x.id !== m.id));
+    setMsg('አባሉ ተሰርዟል።');
+  }
 
   async function update(id, patch) {
     setErr('');
@@ -75,7 +96,10 @@ function MembersList() {
 
   return (
       <Screen>
-        <Text style={{ fontSize: 12, color: C.slate600 }}>ጠቅላላ {members.length} • ማጽደቂያ የሚጠብቁ {pendingCount}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={{ fontSize: 12, color: C.slate600, flex: 1 }}>ጠቅላላ {members.length} • ማጽደቂያ የሚጠብቁ {pendingCount}</Text>
+          <Button small title="➕ አዲስ አባል" onPress={() => router.push('/manage/member-form')} />
+        </View>
         <Notice msg={msg} err={err} />
         <Input value={search} onChangeText={setSearch} placeholder="በስም፣ በኢሜይል፣ በስልክ ወይም በቴሌግራም ይፈልጉ..." autoCapitalize="none" />
         <FlatList
@@ -105,6 +129,7 @@ function MembersList() {
                   <MemberAvatar path={m.avatar_path} name={m.full_name} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ fontSize: 15, fontWeight: '700', color: C.navy }} numberOfLines={1}>{m.full_name || 'ስም አልተገለጸም'}</Text>
+                    {!!m.added_by && <Text style={{ fontSize: 11, color: C.amberText }}>📋 በአስተዳዳሪ የተመዘገበ (የአፕ አካውንት የለውም)</Text>}
                     <Text style={{ fontSize: 12, color: C.slate600 }} numberOfLines={1}>📧 {m.email || 'ኢሜይል የለም'}</Text>
                     <Text style={{ fontSize: 12, color: C.slate600 }}>
                       📞 {m.phone || '—'}{m.telegram ? `   ✈️ ${m.telegram}` : ''}{m.age != null ? `   🎂 ዕድሜ፡ ${m.age}` : ''}
@@ -126,6 +151,13 @@ function MembersList() {
                       <Detail label="ልዩ ተሰጥኦ" value={m.talent || m.interests} />
                       <Detail label="የአብነት ቤት" value={m.abinet_school} />
                       <Detail label="የተመዘገበበት ቀን" value={formatEthiopianDate(m.created_at, false)} />
+                    </View>
+                    {!!m.admin_note && <Text style={{ fontSize: 12, color: C.slate700 }}>🗒️ {m.admin_note}</Text>}
+                    <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                      {(m.role !== 'main_admin' || me?.role === 'main_admin') && (
+                        <Button small variant="outline" title="✏️ መረጃውን አስተካክል" onPress={() => router.push(`/manage/member-form?id=${m.id}`)} />
+                      )}
+                      {canDelete(m) && <Button small variant="danger" title="🗑️ አጥፋ" onPress={() => remove(m)} />}
                     </View>
                     {m.status === 'approved' && m.id !== me?.id && (
                       <Button small variant="danger" title="🚫 ለጊዜው አግድ / ውድቅ አድርግ" onPress={() => update(m.id, { status: 'rejected' })} style={{ alignSelf: 'flex-end' }} />
@@ -169,7 +201,7 @@ function MembersList() {
 export default function AdminMembersScreen() {
   return (
     <View style={{ flex: 1 }}>
-      <PageHeader title="የአባላት ማጽደቂያ እና አስተዳደር" fallbackHref="/admin" />
+      <PageHeader title="የአባላት አስተዳደር" subtitle="ማጽደቅ፣ መመዝገብ፣ ማስተካከል፣ ማጥፋት" fallbackHref="/admin" />
       <StaffGuard roles={['admin', 'main_admin', 'staff']}>
         <MembersList />
       </StaffGuard>

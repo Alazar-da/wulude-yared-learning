@@ -9,7 +9,7 @@ import { C } from '../lib/theme';
 import { Empty, PageHeader, Screen } from '../components/ui';
 import { useNetwork } from '../components/OfflineBanner';
 
-const ICONS = { announcement: '📢', zema: '🎼', library: '📚', approval: '🎉', answer: '💬', general: '🔔' };
+const ICONS = { announcement: '📢', zema: '🎼', library: '📚', approval: '🎉', answer: '💬', gathering: '🤝', general: '🔔' };
 
 export default function NotificationsScreen() {
   const router = useRouter();

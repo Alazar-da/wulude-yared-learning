@@ -32,8 +32,9 @@ export default function AdminHub() {
   if (!isStaffRole(member?.role)) return <Redirect href="/" />;
 
   const cards = [
-    { href: '/manage/members', icon: '👥', title: 'የአባላት ማጽደቂያ', desc: 'አዲስ ተመዝጋቢዎችን ይመልከቱና ያጽድቁ', badge: stats.pending > 0 ? `${stats.pending} አዲስ` : null },
+    { href: '/manage/members', icon: '👥', title: 'የአባላት አስተዳደር', desc: 'ማጽደቅ፣ አዲስ መመዝገብ፣ ማስተካከል፣ ማጥፋት', badge: stats.pending > 0 ? `${stats.pending} አዲስ` : null },
     { href: '/manage/posts', icon: '🖼️', title: 'አዲስ ልጥፍ / ፖስተር / ድምፅ', desc: 'ፖስተር፣ ፎቶ ወይም የድምፅ ትምህርት ይልቀቁ', badge: `${stats.posts}` },
+    { href: '/manage/gatherings', icon: '🤝', title: 'ስብሰባዎች እና መገኘት', desc: 'ስብሰባ ፍጠር፣ መገኘት ያዝ፣ ሪፖርት እይ', badge: null },
     { href: '/manage/announcements', icon: '📢', title: 'ማስታወቂያዎች', desc: 'ማስታወቂያ አውጣ፣ ሰካ፣ ወደ ስልክ ላክ', badge: null },
     { href: '/manage/notify', icon: '🔔', title: 'ማሳወቂያ መላኪያ', desc: 'አጭር መልዕክት ወደ አባላት ስልክ', badge: null },
     { href: '/manage/zema', icon: '🎼', title: 'የዜማ ቤት', desc: 'ዜማ፣ ግጥም፣ ድምፅ እና ምልክት ይጨምሩ', badge: null },

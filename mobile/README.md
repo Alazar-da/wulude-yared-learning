@@ -44,6 +44,24 @@ wuludeyared://**
    It also creates two private storage buckets: `zema` (hymn audio and notation) and
    `library` (books, audio, video, documents), each limited to 50 MB per file.
 
+3. `../members_gatherings_2026_12.sql`: gatherings, attendance and member create/edit/delete.
+
+## Test locally without touching the real database
+
+Docker Desktop must be running. From the repository root:
+
+```
+npx supabase start      # first time downloads the images; applies supabase/migrations + seed.sql
+npx supabase db reset   # wipe and re-seed the local database
+npx supabase stop
+```
+
+Then create `mobile/.env.local` with `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and the
+`ANON_KEY` that `npx supabase status` prints, and run `npm run web` (or `npm start`).
+The test accounts are listed at the top of `supabase/seed.sql`.
+`supabase/migrations` holds copies of the SQL files above plus two `local_reconstruct`
+files that rebuild tables production already has; do not run those two on production.
+
 ## Push notifications
 
 Push needs an EAS project id, so run `npx eas-cli@latest init` once (it writes the id into

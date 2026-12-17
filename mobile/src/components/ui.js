@@ -117,7 +117,7 @@ export function Input({ style, multiline, ...rest }) {
   );
 }
 
-export function PasswordInput({ value, onChangeText, placeholder = '••••••••' }) {
+export function PasswordInput({ value, onChangeText, placeholder = '••••••••', onSubmitEditing }) {
   const [show, setShow] = useState(false);
   return (
     <View style={{ justifyContent: 'center' }}>
@@ -128,6 +128,8 @@ export function PasswordInput({ value, onChangeText, placeholder = '••••
         secureTextEntry={!show}
         autoCapitalize="none"
         autoCorrect={false}
+        returnKeyType={onSubmitEditing ? 'go' : undefined}
+        onSubmitEditing={onSubmitEditing}
         style={{ paddingRight: 48 }}
       />
       <Pressable

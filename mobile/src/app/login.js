@@ -171,7 +171,7 @@ export default function LoginScreen() {
                     </Pressable>
                   )}
                 </View>
-                <PasswordInput value={password} onChangeText={setPassword} />
+                <PasswordInput value={password} onChangeText={setPassword} onSubmitEditing={onSubmit} />
               </View>
             )}
 
