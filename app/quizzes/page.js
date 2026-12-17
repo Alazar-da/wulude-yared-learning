@@ -17,6 +17,8 @@ export default function QuizzesPage() {
   const [result, setResult] = useState(null);
   const [attempts, setAttempts] = useState(() => loadCache('quiz_attempts_self', []));
   const [loadingQs, setLoadingQs] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitErr, setSubmitErr] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -60,18 +62,16 @@ export default function QuizzesPage() {
     setSelectedQuiz(qz);
     setAnswers({});
     setResult(null);
+    setSubmitErr('');
     const cacheKey = `quiz_qs_${qz.id}`;
     const cached = loadCache(cacheKey, []);
     if (cached.length > 0) setQuestions(cached);
 
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
     setLoadingQs(true);
-    const { data } = await supabase
-      .from('quiz_questions')
-      .select('*')
-      .eq('quiz_id', qz.id)
-      .order('id', { ascending: true });
-    if (data) {
+    // ጥያቄዎች ያለ መልስ ከሰርቨሩ ይመጣሉ
+    const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: String(qz.id) });
+    if (!error && Array.isArray(data)) {
       setQuestions(data);
       saveCache(cacheKey, data);
     }
@@ -80,44 +80,34 @@ export default function QuizzesPage() {
 
   async function submitQuiz(e) {
     e.preventDefault();
-    if (!selectedQuiz || questions.length === 0) return;
-
-    let score = 0;
-    let gradable = 0;
-
-    questions.forEach((q) => {
-      const qType = q.question_type || 'mcq';
-      const ans = answers[q.id];
-      if (qType === 'mcq' || qType === 'tf') {
-        gradable++;
-        if (Number(ans) === Number(q.correct_index)) score++;
-      } else if (qType === 'short') {
-        gradable++;
-        const userAns = String(ans || '').trim().toLowerCase();
-        const correct = String(q.correct_text || '').trim().toLowerCase();
-        if (userAns && correct && userAns === correct) score++;
-      }
+    if (!selectedQuiz || questions.length === 0 || submitting) return;
+    setSubmitErr('');
+    if (typeof window !== 'undefined' && !window.navigator.onLine) {
+      setSubmitErr('መልሶችን ለማስረከብ ኢንተርኔት ያስፈልጋል።');
+      return;
+    }
+    setSubmitting(true);
+    // ውጤቱ በሰርቨር ይሰላል
+    const { data, error } = await supabase.rpc('submit_quiz', {
+      p_quiz_id: String(selectedQuiz.id),
+      p_answers: answers,
     });
-
-    const resObj = { score, total: gradable || questions.length };
-    setResult(resObj);
-
-    if (me?.id && (typeof window === 'undefined' || window.navigator.onLine)) {
-      const { data: saved } = await supabase
-        .from('quiz_attempts')
-        .insert({
-          quiz_id: selectedQuiz.id,
-          member_id: me.id,
-          score: resObj.score,
-          total: resObj.total,
-        })
-        .select('*')
-        .single();
-      if (saved) {
-        const next = [saved, ...attempts];
-        setAttempts(next);
-        saveCache('quiz_attempts_self', next);
-      }
+    setSubmitting(false);
+    if (error) {
+      setSubmitErr(
+        (error.message || '').includes('ATTEMPT_LIMIT')
+          ? 'ይህን ፈተና የመሞከር ዕድልዎን ጨርሰዋል።'
+          : error.message || 'መልሶችን ማስረከብ አልተቻለም።'
+      );
+      return;
+    }
+    const byId = Object.fromEntries((data.review || []).map((r) => [String(r.id), r]));
+    setQuestions((prev) => prev.map((q) => ({ ...q, ...(byId[String(q.id)] || {}) })));
+    setResult({ score: data.score, total: data.total });
+    if (data.attempt) {
+      const next = [data.attempt, ...attempts];
+      setAttempts(next);
+      saveCache('quiz_attempts_self', next);
     }
   }
 
@@ -251,12 +241,16 @@ export default function QuizzesPage() {
                   );
                 })}
 
+                {submitErr && (
+                  <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">{submitErr}</p>
+                )}
                 {!result ? (
                   <button
                     type="submit"
-                    className="w-full py-3 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold shadow"
+                    disabled={submitting}
+                    className="w-full py-3 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold shadow disabled:opacity-60"
                   >
-                    መልሶችን አስረክብ
+                    {submitting ? 'በማስረከብ ላይ...' : 'መልሶችን አስረክብ'}
                   </button>
                 ) : (
                   <div className="p-4 rounded-2xl bg-[#0F2042] text-[#D4AF37] text-center shadow">

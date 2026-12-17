@@ -5,7 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
-import { Button, Card, Empty, Input, Loading, PageHeader, Screen } from '../../components/ui';
+import { Button, Card, Empty, Input, Loading, Notice, PageHeader, Screen } from '../../components/ui';
 import { useNetwork } from '../../components/OfflineBanner';
 
 export default function QuizzesScreen() {
@@ -18,6 +18,8 @@ export default function QuizzesScreen() {
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [loadingQs, setLoadingQs] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitErr, setSubmitErr] = useState('');
 
   const isStaff = isStaffRole(me?.role);
   const canTake = me?.status === 'approved' || isStaff;
@@ -48,13 +50,15 @@ export default function QuizzesScreen() {
     setSelected(qz);
     setAnswers({});
     setResult(null);
+    setSubmitErr('');
     const key = `quiz_qs_${qz.id}`;
     const cached = loadCache(key, []);
     setQuestions(cached);
     if (!online) return;
     setLoadingQs(true);
-    const { data } = await supabase.from('quiz_questions').select('*').eq('quiz_id', qz.id).order('id', { ascending: true });
-    if (data) {
+    // ጥያቄዎች ያለ መልስ ከሰርቨሩ ይመጣሉ (መልሶቹ ከማስረከብ በፊት ወደ ስልኩ አይላኩም)
+    const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: String(qz.id) });
+    if (!error && Array.isArray(data)) {
       setQuestions(data);
       saveCache(key, data);
     }
@@ -62,36 +66,27 @@ export default function QuizzesScreen() {
   }
 
   async function submit() {
-    if (!selected || questions.length === 0) return;
-    let score = 0;
-    let gradable = 0;
-    questions.forEach((q) => {
-      const t = q.question_type || 'mcq';
-      const ans = answers[q.id];
-      if (t === 'mcq' || t === 'tf') {
-        gradable++;
-        if (ans !== undefined && Number(ans) === Number(q.correct_index)) score++;
-      } else if (t === 'short') {
-        gradable++;
-        const u = String(ans || '').trim().toLowerCase();
-        const c = String(q.correct_text || '').trim().toLowerCase();
-        if (u && c && u === c) score++;
-      }
-    });
-    const res = { score, total: gradable || questions.length };
-    setResult(res);
-
-    if (me?.id && online) {
-      const { data: saved } = await supabase
-        .from('quiz_attempts')
-        .insert({ quiz_id: selected.id, member_id: me.id, score: res.score, total: res.total })
-        .select('*')
-        .single();
-      if (saved) {
-        const next = [saved, ...attempts];
-        setAttempts(next);
-        saveCache('quiz_attempts_self', next);
-      }
+    if (!selected || questions.length === 0 || submitting) return;
+    setSubmitErr('');
+    if (!online) return setSubmitErr('መልሶችን ለማስረከብ ኢንተርኔት ያስፈልጋል።');
+    setSubmitting(true);
+    // ውጤቱ በሰርቨር ይሰላል፤ ትክክለኛ መልሶችና ማብራሪያዎች ከማስረከብ በኋላ ብቻ ይመጣሉ
+    const { data, error } = await supabase.rpc('submit_quiz', { p_quiz_id: String(selected.id), p_answers: answers });
+    setSubmitting(false);
+    if (error) {
+      return setSubmitErr(
+        (error.message || '').includes('ATTEMPT_LIMIT')
+          ? 'ይህን ፈተና የመሞከር ዕድልዎን ጨርሰዋል።'
+          : error.message || 'መልሶችን ማስረከብ አልተቻለም።'
+      );
+    }
+    const byId = Object.fromEntries((data.review || []).map((r) => [String(r.id), r]));
+    setQuestions((prev) => prev.map((q) => ({ ...q, ...(byId[String(q.id)] || {}) })));
+    setResult({ score: data.score, total: data.total });
+    if (data.attempt) {
+      const next = [data.attempt, ...attempts];
+      setAttempts(next);
+      saveCache('quiz_attempts_self', next);
     }
   }
 
@@ -175,8 +170,9 @@ export default function QuizzesScreen() {
                     </Card>
                   );
                 })}
+                <Notice err={submitErr} />
                 {!result ? (
-                  <Button title="መልሶችን አስረክብ" onPress={submit} />
+                  <Button title="መልሶችን አስረክብ" onPress={submit} loading={submitting} />
                 ) : (
                   <View style={{ padding: 16, borderRadius: 16, backgroundColor: C.navy, alignItems: 'center' }}>
                     <Text style={{ color: C.gold, fontSize: 18, fontWeight: '800' }}>ውጤትዎ፡ {result.score} / {result.total}</Text>
