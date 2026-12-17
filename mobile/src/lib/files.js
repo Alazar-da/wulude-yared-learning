@@ -15,6 +15,60 @@ export const isImagePath = (p = '') => /\.(png|jpe?g|webp|gif|svg)$/i.test(p);
 export const isAudioPath = (p = '') => /\.(mp3|m4a|wav|ogg|oga|aac|opus|weba|webm|3gp|amr)$/i.test(p);
 export const isPdfPath = (p = '') => /\.pdf$/i.test(p);
 
+// አንዳንድ ስልኮች ትክክለኛውን MIME አይሰጡም — ከቅጥያው (extension) እንገምታለን
+const MIME = {
+  pdf: 'application/pdf',
+  epub: 'application/epub+zip',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  amr: 'audio/amr',
+  '3gp': 'audio/3gpp',
+  mp4: 'video/mp4',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  txt: 'text/plain',
+  zip: 'application/zip',
+};
+
+export function mimeFor(name, given) {
+  const byExt = MIME[fileExt(name)];
+  if (given && given !== 'application/octet-stream') return given;
+  return byExt || 'application/octet-stream';
+}
+
+export function formatBytes(n) {
+  if (!n || n < 0) return '';
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export const uniqueName = (ext) => `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+// ከ DocumentPicker የተመረጠን ፋይል ወደ ተገቢው bucket ይጭናል፤ ምስል ከሆነ ያሳንሰዋል
+export async function uploadPicked(asset, bucket, folder, { imageMax = 1280 } = {}) {
+  const mime = mimeFor(asset.name, asset.mimeType);
+  const isImg = mime.startsWith('image/');
+  const uri = isImg ? await compressImage(asset.uri, imageMax, 0.8) : asset.uri;
+  const ext = isImg ? 'jpg' : fileExt(asset.name);
+  const contentType = isImg ? 'image/jpeg' : mime;
+  const path = `${folder}/${uniqueName(ext)}`;
+  await uploadUri(uri, path, contentType, bucket);
+  return { path, mime: contentType, size: asset.size || null };
+}
+
 // ፎቶን ከ maxDim በላይ ከሆነ ያሳንሳል፤ JPEG አድርጎ ይመልሳል (ድሮ በ canvas ይሠራ የነበረው)
 export async function compressImage(uri, maxDim = 1280, quality = 0.78) {
   try {
@@ -41,12 +95,12 @@ async function readBytes(uri) {
   return await new File(uri).arrayBuffer();
 }
 
-// የአካባቢ ፋይልን (uri) ወደ Supabase Storage 'media' ይጭናል
-export async function uploadUri(uri, path, contentType) {
+// የአካባቢ ፋይልን (uri) ወደ Supabase Storage ይጭናል (bucket ካልተሰጠ 'media')
+export async function uploadUri(uri, path, contentType, bucket = MEDIA_BUCKET) {
   const body = await readBytes(uri);
   if (body.byteLength > MAX_BYTES) throw new Error('ፋይሉ ከ50MB በላይ ነው።');
   const { error } = await supabase.storage
-    .from(MEDIA_BUCKET)
+    .from(bucket)
     .upload(path, body, { contentType: contentType || 'application/octet-stream', upsert: false });
   if (error) throw error;
   return path;

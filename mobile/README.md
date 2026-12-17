@@ -37,6 +37,20 @@ redirect URL in **Supabase Dashboard → Authentication → URL Configuration �
 wuludeyared://**
 ```
 
+## Database files (run once, in order, in the Supabase SQL Editor)
+
+1. `../db_fixes_2026_12.sql`: server-side quiz grading, the staff role, the admin member list.
+2. `../features_2026_12.sql`: zema library, e-library, announcements, notifications and push.
+   It also creates two private storage buckets: `zema` (hymn audio and notation) and
+   `library` (books, audio, video, documents), each limited to 50 MB per file.
+
+## Push notifications
+
+Push needs an EAS project id, so run `npx eas-cli@latest init` once (it writes the id into
+`app.json`). Android push does not work in Expo Go; use a development or preview build.
+New notifications are sent from the database through the `pg_net` extension, so no
+server or Edge Function is needed.
+
 ## Where things are
 
 | Old web file (Next.js)            | New React Native file                 |

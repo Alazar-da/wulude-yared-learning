@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { signedUrl } from '../lib/supabase';
+import { signedUrl, MEDIA_BUCKET } from '../lib/supabase';
 import { getOfflineUri, saveOffline, isAudioPath, isImagePath, fileExt } from '../lib/files';
 import { C } from '../lib/theme';
 import { useNetwork } from './OfflineBanner';
@@ -142,32 +142,34 @@ function SmallBtn({ label, onPress, gold }) {
   );
 }
 
-export default function MediaView({ path, coverPath = null, kind = '', title = '', allowDownload = false }) {
+export default function MediaView({ path, coverPath = null, kind = '', title = '', allowDownload = false, bucket = MEDIA_BUCKET }) {
   const { online } = useNetwork();
   const isAudio = kind === 'audio' || kind === 'podcast' || isAudioPath(path || '');
   const isImage = !isAudio && (kind === 'photo' || kind === 'poster' || isImagePath(path || ''));
 
-  const [offlineUri, setOfflineUri] = useState(() => (isAudio ? getOfflineUri(path) : null));
+  // ከ 'media' ውጪ ያሉ ፋይሎች በ bucket ስም ተለይተው offline ይቀመጣሉ
+  const offKey = bucket === MEDIA_BUCKET ? path : path && `${bucket}/${path}`;
+  const [offlineUri, setOfflineUri] = useState(() => (isAudio ? getOfflineUri(offKey) : null));
   const [url, setUrl] = useState('');
   const [coverUrl, setCoverUrl] = useState('');
 
   useEffect(() => {
     let active = true;
     if (!path || !online) return;
-    signedUrl(path).then((u) => active && setUrl(u));
+    signedUrl(path, 3600, bucket).then((u) => active && setUrl(u));
     return () => {
       active = false;
     };
-  }, [path, online]);
+  }, [path, online, bucket]);
 
   useEffect(() => {
     let active = true;
     if (!coverPath || !online) return;
-    signedUrl(coverPath).then((u) => active && setCoverUrl(u));
+    signedUrl(coverPath, 3600, bucket).then((u) => active && setCoverUrl(u));
     return () => {
       active = false;
     };
-  }, [coverPath, online]);
+  }, [coverPath, online, bucket]);
 
   if (!path && !coverPath) return null;
 
@@ -182,11 +184,11 @@ export default function MediaView({ path, coverPath = null, kind = '', title = '
           <AudioBox
             source={source}
             remoteUrl={url}
-            path={path}
+            path={offKey}
             title={title}
             allowDownload={allowDownload}
             offlineSaved={!!offlineUri}
-            onSaved={() => setOfflineUri(getOfflineUri(path))}
+            onSaved={() => setOfflineUri(getOfflineUri(offKey))}
           />
         ) : (
           <Text style={{ fontSize: 12, color: C.slate500, textAlign: 'center', paddingVertical: 6 }}>

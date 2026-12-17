@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { isStaffRole } from '../../lib/supabase';
 import { C } from '../../lib/theme';
 import Splash from '../../components/Splash';
+import { registerForPush, useNotificationTaps } from '../../lib/push';
 
 function Icon({ emoji, focused }) {
   return <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.8 }}>{emoji}</Text>;
@@ -18,6 +19,13 @@ export default function TabsLayout() {
   useEffect(() => {
     if (rejected) signOut();
   }, [rejected, signOut]);
+
+  // ስልኩን ለማስታወቂያ/ማሳወቂያ push ይመዘግባል
+  const memberId = member?.id;
+  useEffect(() => {
+    if (memberId && !rejected) registerForPush();
+  }, [memberId, rejected]);
+  useNotificationTaps();
 
   if (loading) return <Splash />;
   if (!session || rejected) return <Redirect href="/login" />;
@@ -38,6 +46,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'ዋና ገጽ', tabBarIcon: (p) => <Icon emoji="🏠" {...p} /> }} />
+      <Tabs.Screen name="library" options={{ title: 'ዜማ/መጻሕፍት', tabBarIcon: (p) => <Icon emoji="📚" {...p} /> }} />
       <Tabs.Screen name="chat" options={{ title: 'መወያያ', tabBarIcon: (p) => <Icon emoji="💬" {...p} /> }} />
       <Tabs.Screen name="quizzes" options={{ title: 'ፈተና', tabBarIcon: (p) => <Icon emoji="📝" {...p} /> }} />
       <Tabs.Screen name="questions" options={{ title: 'ጥያቄ', tabBarIcon: (p) => <Icon emoji="❓" {...p} /> }} />

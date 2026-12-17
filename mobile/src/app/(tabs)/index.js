@@ -11,6 +11,8 @@ import PostFeed from '../../components/PostFeed';
 import { Screen } from '../../components/ui';
 import { Logo } from '../../components/Splash';
 import { useNetwork } from '../../components/OfflineBanner';
+import { AnnouncementCard, fetchAnnouncements } from '../../components/Announcements';
+import { useUnreadCount } from '../../lib/push';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -20,6 +22,8 @@ export default function HomeScreen() {
   const [nextSchedule, setNextSchedule] = useState(() => loadCache('home_schedule', null));
   const [pendingCount, setPendingCount] = useState(() => loadCache('home_pending_count', 0));
   const [refreshing, setRefreshing] = useState(false);
+  const [announcements, setAnnouncements] = useState(() => loadCache('announcements', []));
+  const { count: unread, refresh: refreshUnread } = useUnreadCount(member?.id);
 
   const isStaff = isStaffRole(member?.role);
 
@@ -37,6 +41,7 @@ export default function HomeScreen() {
           .limit(1)
           .maybeSingle(),
       ]);
+      fetchAnnouncements().then((l) => l && setAnnouncements(l));
       if (postsRes.data) {
         setPosts(postsRes.data);
         saveCache('home_posts', postsRes.data);
@@ -65,7 +70,7 @@ export default function HomeScreen() {
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([refreshMember(), load()]);
+    await Promise.all([refreshMember(), load(), refreshUnread()]);
     setRefreshing(false);
   }
 
@@ -84,11 +89,23 @@ export default function HomeScreen() {
               <Text style={{ color: C.slate300, fontSize: 11 }} numberOfLines={1}>ሰላም {member?.full_name || 'አባል'}</Text>
             </View>
           </View>
-          <Link href="/schedule" asChild>
-            <Pressable style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.5)' }}>
-              <Text style={{ color: C.gold, fontSize: 12, fontWeight: '700' }}>📅 መርሐ ግብር</Text>
-            </Pressable>
-          </Link>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Link href="/schedule" asChild>
+              <Pressable style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.5)' }}>
+                <Text style={{ color: C.gold, fontSize: 12, fontWeight: '700' }}>📅 መርሐ ግብር</Text>
+              </Pressable>
+            </Link>
+            <Link href="/notifications" asChild>
+              <Pressable accessibilityLabel="ማሳወቂያዎች" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.5)', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 17 }}>🔔</Text>
+                {unread > 0 && (
+                  <View style={{ position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                    <Text style={{ color: C.white, fontSize: 10, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Text>
+                  </View>
+                )}
+              </Pressable>
+            </Link>
+          </View>
         </View>
       </View>
 
@@ -130,6 +147,26 @@ export default function HomeScreen() {
             </View>
           </Pressable>
         </Link>
+
+        {announcements.length > 0 && (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: C.navy }}>📢 ማስታወቂያዎች</Text>
+              <Link href="/announcements" asChild>
+                <Pressable>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: C.navy, textDecorationLine: 'underline' }}>ሁሉንም ተመልከት ({announcements.length}) →</Text>
+                </Pressable>
+              </Link>
+            </View>
+            {announcements.slice(0, 2).map((a) => (
+              <Link key={a.id} href="/announcements" asChild>
+                <Pressable>
+                  <AnnouncementCard a={a} compact />
+                </Pressable>
+              </Link>
+            ))}
+          </View>
+        )}
 
         <PostFeed
           posts={posts}

@@ -33,7 +33,11 @@ export default function AdminHub() {
 
   const cards = [
     { href: '/manage/members', icon: '👥', title: 'የአባላት ማጽደቂያ', desc: 'አዲስ ተመዝጋቢዎችን ይመልከቱና ያጽድቁ', badge: stats.pending > 0 ? `${stats.pending} አዲስ` : null },
-    { href: '/manage/posts', icon: '📢', title: 'አዲስ ልጥፍ / ፖስተር / ድምፅ', desc: 'ፖስተር፣ ፎቶ ወይም የድምፅ ትምህርት ይልቀቁ', badge: `${stats.posts}` },
+    { href: '/manage/posts', icon: '🖼️', title: 'አዲስ ልጥፍ / ፖስተር / ድምፅ', desc: 'ፖስተር፣ ፎቶ ወይም የድምፅ ትምህርት ይልቀቁ', badge: `${stats.posts}` },
+    { href: '/manage/announcements', icon: '📢', title: 'ማስታወቂያዎች', desc: 'ማስታወቂያ አውጣ፣ ሰካ፣ ወደ ስልክ ላክ', badge: null },
+    { href: '/manage/notify', icon: '🔔', title: 'ማሳወቂያ መላኪያ', desc: 'አጭር መልዕክት ወደ አባላት ስልክ', badge: null },
+    { href: '/manage/zema', icon: '🎼', title: 'የዜማ ቤት', desc: 'ዜማ፣ ግጥም፣ ድምፅ እና ምልክት ይጨምሩ', badge: null },
+    { href: '/manage/library', icon: '📚', title: 'ቤተ መጻሕፍት', desc: 'መጻሕፍት፣ ድምፆች፣ ቪዲዮ እና ሰነዶች ይጫኑ', badge: null },
     { href: '/manage/quizzes', icon: '📝', title: 'ፈተና መፍጠሪያ', desc: 'ምርጫ፣ እውነት/ሐሰት እና አጭር መልስ ያዘጋጁ', badge: `${stats.quizzes}` },
     { href: '/manage/analytics', icon: '📊', title: 'የማኅበሩ ትንታኔ (Analytics)', desc: 'የአባላት ስብጥር፣ ተሰጥኦ እና እንቅስቃሴ', badge: `${stats.total} አባላት` },
     { href: '/schedule', icon: '🗓️', title: 'የመርሐ ግብር ማስተካከያ', desc: 'የእሑድ ሰዓታት እና ልዩ መርሐ ግብሮችን ይጨምሩ', badge: null },

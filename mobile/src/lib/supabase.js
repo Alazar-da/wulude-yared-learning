@@ -29,12 +29,15 @@ if (Platform.OS !== 'web') {
   });
 }
 
-export const MEDIA_BUCKET = 'media';
+// ለእያንዳንዱ ዓይነት ፋይል የራሱ bucket (features_2026_12.sql ይፈጥራቸዋል)
+export const MEDIA_BUCKET = 'media'; // ፖስተሮች፣ ማስታወቂያ ምስሎች፣ ቻት፣ ፕሮፋይል
+export const ZEMA_BUCKET = 'zema'; // የዜማ ድምፅ እና የምልክት ምስል/PDF
+export const LIBRARY_BUCKET = 'library'; // መጻሕፍት፣ ድምፆች፣ ሰነዶች
 
-export async function signedUrl(path, seconds = 3600) {
+export async function signedUrl(path, seconds = 3600, bucket = MEDIA_BUCKET) {
   if (!path) return '';
   try {
-    const { data } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path, seconds);
+    const { data } = await supabase.storage.from(bucket).createSignedUrl(path, seconds);
     return data?.signedUrl || '';
   } catch {
     return '';
