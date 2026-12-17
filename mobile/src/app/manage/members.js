@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { supabase, signedUrl } from '../../lib/supabase';
+import { useAuth } from '../../lib/auth';
+import { formatEthiopianDate } from '../../lib/ethiopianDate';
+import { C } from '../../lib/theme';
+import { Button, Card, Chip, Empty, Input, Loading, Notice, PageHeader, Screen, Select, confirmAsync } from '../../components/ui';
+import StaffGuard from '../../components/StaffGuard';
+
+function MemberAvatar({ path, name }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (path) signedUrl(path).then(setUrl);
+  }, [path]);
+  if (url) return <Image source={{ uri: url }} style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: C.gold }} />;
+  return (
+    <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.navy, borderWidth: 2, borderColor: C.gold, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: C.gold, fontWeight: '700', fontSize: 18 }}>{(name || 'አ').charAt(0)}</Text>
+    </View>
+  );
+}
+
+function Detail({ label, value }) {
+  return (
+    <Text style={{ fontSize: 12, color: C.slate700, width: '50%', paddingVertical: 3 }}>
+      <Text style={{ color: C.slate500 }}>{label}: </Text>
+      <Text style={{ fontWeight: '700' }}>{value || '—'}</Text>
+    </Text>
+  );
+}
+
+function MembersList() {
+  const { member: me } = useAuth();
+  const [members, setMembers] = useState([]);
+  const [tab, setTab] = useState('pending');
+  const [search, setSearch] = useState('');
+  const [expanded, setExpanded] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from('members').select('*').order('created_at', { ascending: false });
+    if (error) setErr(error.message);
+    if (data) setMembers(data);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    load().catch(() => setLoading(false));
+  }, [load]);
+
+  async function update(id, patch) {
+    setErr('');
+    setMsg('');
+    if (patch.status === 'rejected' && !(await confirmAsync('ይህን አባል ውድቅ ለማድረግ (ለጊዜው ለማገድ) እርግጠኛ ነዎት?', 'አዎ'))) return;
+    const { error } = await supabase.from('members').update(patch).eq('id', id);
+    if (error) return setErr(error.message || 'ማዘመን አልተቻለም (main_admin ፈቃድ ሊያስፈልግ ይችላል)።');
+    setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
+    setMsg('የአባሉ ሁኔታ ተዘምኗል!');
+  }
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return members.filter((m) => {
+      if (tab !== 'all' && m.status !== tab) return false;
+      if (!q) return true;
+      return [m.full_name, m.email, m.phone, m.telegram].some((v) => (v || '').toLowerCase().includes(q));
+    });
+  }, [members, tab, search]);
+
+  const pendingCount = members.filter((m) => m.status === 'pending').length;
+
+  return (
+      <Screen>
+        <Text style={{ fontSize: 12, color: C.slate600 }}>ጠቅላላ {members.length} • ማጽደቂያ የሚጠብቁ {pendingCount}</Text>
+        <Notice msg={msg} err={err} />
+        <Input value={search} onChangeText={setSearch} placeholder="በስም፣ በኢሜይል፣ በስልክ ወይም በቴሌግራም ይፈልጉ..." autoCapitalize="none" />
+        <FlatList
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+          data={[
+            { key: 'pending', label: `⏳ የሚጠብቁ (${pendingCount})` },
+            { key: 'approved', label: '✅ የጸደቁ' },
+            { key: 'rejected', label: '🚫 የታገዱ/ውድቅ' },
+            { key: 'all', label: 'ሁሉም' },
+          ]}
+          keyExtractor={(t) => t.key}
+          renderItem={({ item }) => <Chip label={item.label} active={tab === item.key} onPress={() => setTab(item.key)} />}
+        />
+
+        {loading ? (
+          <Loading />
+        ) : filtered.length === 0 ? (
+          <Empty>በዚህ ክፍል ምንም አባል የለም።</Empty>
+        ) : (
+          filtered.map((m) => {
+            const open = expanded === m.id;
+            return (
+              <Card key={m.id} gold>
+                <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                  <MemberAvatar path={m.avatar_path} name={m.full_name} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ fontSize: 15, fontWeight: '700', color: C.navy }} numberOfLines={1}>{m.full_name || 'ስም አልተገለጸም'}</Text>
+                    <Text style={{ fontSize: 12, color: C.slate600 }} numberOfLines={1}>📧 {m.email || 'ኢሜይል የለም'}</Text>
+                    <Text style={{ fontSize: 12, color: C.slate600 }}>
+                      📞 {m.phone || '—'}{m.telegram ? `   ✈️ ${m.telegram}` : ''}{m.age != null ? `   🎂 ዕድሜ፡ ${m.age}` : ''}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => setExpanded(open ? null : m.id)} style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: C.slate100, borderWidth: 1, borderColor: C.slate300 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: C.navy }}>{open ? '▲ ዝጋ' : '▼ ዝርዝር'}</Text>
+                  </Pressable>
+                </View>
+
+                {open && (
+                  <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.slate50, borderWidth: 1, borderColor: C.slate200, gap: 8 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                      <Detail label="የክርስትና ስም" value={m.christian_name} />
+                      <Detail label="ደብር" value={m.parish} />
+                      <Detail label="ሰፈር" value={m.sefer} />
+                      <Detail label="ዲቁና/ክህነት" value={m.is_ordained ? 'አዎ' : 'የለም'} />
+                      <Detail label="ሁኔታ" value={m.status_type === 'worker' || m.employed ? `ሠራተኛ (${m.work_field || '—'})` : `ተማሪ (${m.school_level || '—'})`} />
+                      <Detail label="ልዩ ተሰጥኦ" value={m.talent || m.interests} />
+                      <Detail label="የአብነት ቤት" value={m.abinet_school} />
+                      <Detail label="የተመዘገበበት ቀን" value={formatEthiopianDate(m.created_at, false)} />
+                    </View>
+                    {m.status === 'approved' && m.id !== me?.id && (
+                      <Button small variant="danger" title="🚫 ለጊዜው አግድ / ውድቅ አድርግ" onPress={() => update(m.id, { status: 'rejected' })} style={{ alignSelf: 'flex-end' }} />
+                    )}
+                  </View>
+                )}
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderTopColor: C.slate100, paddingTop: 8 }}>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {m.status !== 'approved' ? (
+                      <Button small variant="success" title={`✅ ${m.status === 'rejected' ? 'መልሰህ አጽድቅ' : 'አጽድቅ'}`} onPress={() => update(m.id, { status: 'approved' })} />
+                    ) : (
+                      <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: C.greenBg, borderWidth: 1, borderColor: C.greenBorder }}>
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: C.greenText }}>✅ የጸደቀ አባል</Text>
+                      </View>
+                    )}
+                    {m.status === 'pending' && <Button small variant="danger" title="❌ ውድቅ" onPress={() => update(m.id, { status: 'rejected' })} />}
+                  </View>
+                  {me?.role === 'main_admin' && m.id !== me.id && (
+                    <Select
+                      style={{ minWidth: 150, paddingVertical: 6 }}
+                      value={m.role || 'member'}
+                      onChange={(role) => update(m.id, { role })}
+                      options={[
+                        { value: 'member', label: 'አባል (Member)' },
+                        { value: 'teacher', label: 'መምህር (Teacher)' },
+                        { value: 'staff', label: 'ስታፍ (Staff)' },
+                        { value: 'admin', label: 'አድሚን (Admin)' },
+                      ]}
+                    />
+                  )}
+                </View>
+              </Card>
+            );
+          })
+        )}
+      </Screen>
+  );
+}
+
+export default function AdminMembersScreen() {
+  return (
+    <View style={{ flex: 1 }}>
+      <PageHeader title="የአባላት ማጽደቂያ እና አስተዳደር" fallbackHref="/admin" />
+      <StaffGuard roles={['admin', 'main_admin', 'staff']}>
+        <MembersList />
+      </StaffGuard>
+    </View>
+  );
+}
