@@ -122,7 +122,7 @@ export default function ChatPage() {
 
     const { data: pubs } = await api
       .from('members_public')
-      .select('id, full_name, role');
+      .select('id, title, full_name, role');
     if (pubs) {
       const map = {};
       pubs.forEach((p) => {
@@ -393,7 +393,7 @@ export default function ChatPage() {
                         isMine ? 'text-[#D4AF37]' : 'text-[#0F2042]'
                       }`}
                     >
-                      {sender?.full_name || 'አባል'}
+                      {[sender?.title, sender?.full_name].filter(Boolean).join(' ') || 'አባል'}
                     </span>
                     {(isMine || isStaff) && (
                       <button

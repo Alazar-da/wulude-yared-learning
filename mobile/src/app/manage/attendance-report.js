@@ -5,6 +5,7 @@ import { ATTENDANCE, ATTENDANCE_ORDER, rate } from '../../lib/gatherings';
 import { C } from '../../lib/theme';
 import { Badge, Card, Chip, Empty, Input, Loading, Notice, PageHeader, Screen } from '../../components/ui';
 import StaffGuard from '../../components/StaffGuard';
+import { displayName } from '../../lib/options';
 
 const RANGES = [
   { key: '30', label: 'ያለፉት 30 ቀናት', days: 30 },
@@ -70,7 +71,7 @@ function Report() {
         shown.map((r) => (
           <Card key={r.member_id} style={{ gap: 6 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: C.navy }}>{r.full_name}</Text>
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: C.navy }}>{displayName(r)}</Text>
               <Text style={{ fontSize: 18, fontWeight: '900', color: r.pct >= 75 ? C.green : r.pct >= 50 ? C.amberText : C.red }}>{r.pct}%</Text>
             </View>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: C.slate200 }}>

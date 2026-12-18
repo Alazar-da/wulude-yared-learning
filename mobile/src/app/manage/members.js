@@ -8,6 +8,7 @@ import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
 import { Button, Card, Chip, Empty, Input, Loading, Notice, PageHeader, Screen, Select, confirmAsync } from '../../components/ui';
 import StaffGuard from '../../components/StaffGuard';
+import { displayName } from '../../lib/options';
 
 function MemberAvatar({ path, name }) {
   const [url, setUrl] = useState('');
@@ -128,7 +129,7 @@ function MembersList() {
                 <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
                   <MemberAvatar path={m.avatar_path} name={m.full_name} />
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '700', color: C.navy }} numberOfLines={1}>{m.full_name || 'ስም አልተገለጸም'}</Text>
+                    <Text style={{ fontSize: 15, fontWeight: '700', color: C.navy }} numberOfLines={1}>{displayName(m) || 'ስም አልተገለጸም'}</Text>
                     {!!m.added_by && <Text style={{ fontSize: 11, color: C.amberText }}>📋 በአስተዳዳሪ የተመዘገበ (የአፕ አካውንት የለውም)</Text>}
                     <Text style={{ fontSize: 12, color: C.slate600 }} numberOfLines={1}>📧 {m.email || 'ኢሜይል የለም'}</Text>
                     <Text style={{ fontSize: 12, color: C.slate600 }}>

@@ -10,6 +10,7 @@ import { isAlarmEnabled, enableSundayAlarms, disableSundayAlarms } from '../../l
 import { ABINET_OPTIONS } from '../../lib/options';
 import { C } from '../../lib/theme';
 import { Badge, Button, Card, CheckRow, H, Input, Label, Notice, PageHeader, Screen, Select } from '../../components/ui';
+import { displayName } from '../../lib/options';
 
 function formFrom(m) {
   return {
@@ -180,7 +181,7 @@ export default function ProfileScreen() {
             </View>
           </Pressable>
           <View style={{ alignItems: 'center', gap: 2 }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: C.navy }}>{member?.full_name || '—'}</Text>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: C.navy }}>{displayName(member) || '—'}</Text>
             {!!member?.christian_name && <Text style={{ fontSize: 12, color: C.slate600 }}>የክርስትና ስም፡ {member.christian_name}</Text>}
             <Text style={{ fontSize: 12, color: C.slate500 }}>{member?.email || ''}</Text>
           </View>

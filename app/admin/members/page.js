@@ -38,6 +38,97 @@ function MemberAvatar({ path, name }) {
   );
 }
 
+const TITLES = [
+  { value: '', label: '— ማዕረግ የለም —' },
+  { value: 'ዲ/ን', label: 'ዲ/ን (ዲያቆን)' },
+  { value: 'ቀ/ስ', label: 'ቀ/ስ (ቀሲስ)' },
+  { value: 'መ/ር', label: 'መ/ር (መምህር)' },
+  { value: 'other', label: 'ሌላ (ይጻፉ)…' },
+];
+
+// አዲስ አባል በፍጥነት መመዝገቢያ: ማዕረግ፣ ስም፣ ስልክ (አባሉ የአፕ አካውንት አይኖረውም)
+function AddMemberForm({ api, me, onAdded }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [other, setOther] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function submit(e) {
+    e.preventDefault();
+    setErr('');
+    const t = title === 'other' ? other.trim() : title;
+    if (title === 'other' && !t) return setErr('ማዕረጉን ይጻፉ።');
+    if (!name.trim() || !phone.trim()) return setErr('ስም እና ስልክ ቁጥር ግዴታ ናቸው።');
+    setBusy(true);
+    const { data, error } = await api
+      .from('members')
+      .insert({
+        title: t || null,
+        full_name: name.trim(),
+        phone: phone.trim(),
+        parish: 'የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል',
+        is_ordained: ['ዲ/ን', 'ቀ/ስ'].includes(t),
+        status: 'approved',
+        role: 'member',
+        added_by: me.id,
+        data_consent_at: new Date().toISOString(),
+      })
+      .select('*')
+      .single();
+    setBusy(false);
+    if (error) return setErr(error.message || 'መመዝገብ አልተቻለም።');
+    onAdded(data);
+    setTitle('');
+    setOther('');
+    setName('');
+    setPhone('');
+  }
+
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="w-full py-2.5 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold text-sm">
+        ➕ አዲስ አባል መዝግብ
+      </button>
+    );
+  const field = 'w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm';
+  return (
+    <form onSubmit={submit} className="bg-white rounded-2xl border-2 border-[#D4AF37]/60 p-4 space-y-3">
+      <p className="text-xs text-slate-500">እዚህ የሚመዘገብ አባል የአፕ አካውንት የለውም፤ በመገኘት መዝገብ ውስጥ ይካተታል።</p>
+      {err && <div className="p-2 rounded-lg bg-red-50 text-red-700 text-sm">{err}</div>}
+      <label className="block text-xs font-bold text-slate-700">
+        ማዕረግ
+        <select value={title} onChange={(e) => setTitle(e.target.value)} className={field}>
+          {TITLES.map((t) => (
+            <option key={t.value} value={t.value}>{t.label}</option>
+          ))}
+        </select>
+      </label>
+      {title === 'other' && (
+        <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="ለምሳሌ፡ ሊቀ ዲያቆናት" className={field} />
+      )}
+      <label className="block text-xs font-bold text-slate-700">
+        ሙሉ ስም *
+        <input value={name} onChange={(e) => setName(e.target.value)} className={field} />
+      </label>
+      <label className="block text-xs font-bold text-slate-700">
+        ስልክ ቁጥር *
+        <input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" placeholder="09..." className={field} />
+      </label>
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy} className="flex-1 py-2.5 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold text-sm disabled:opacity-60">
+          {busy ? 'በመመዝገብ ላይ...' : '➕ መዝግብ'}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm">
+          ዝጋ
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function AdminMembersPage() {
   const api = useMemo(() => createClient(), []);
   const router = useRouter();
@@ -143,6 +234,18 @@ export default function AdminMembersPage() {
           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
         />
 
+        {me && (
+          <AddMemberForm
+            api={api}
+            me={me}
+            onAdded={(m) => {
+              setMembers((prev) => [m, ...prev]);
+              setTab('approved');
+              setMsg(`${[m.title, m.full_name].filter(Boolean).join(' ')} ተመዝግቧል!`);
+            }}
+          />
+        )}
+
         <div className="flex gap-2 overflow-x-auto pb-1">
           {[
             { key: 'pending', label: `⏳ የሚጠብቁ (${pendingCount})` },
@@ -186,7 +289,7 @@ export default function AdminMembersPage() {
                     <MemberAvatar path={m.avatar_path} name={m.full_name} />
                     <div className="flex-1 min-w-0">
                       <h3 className="text-base font-bold text-[#0F2042] truncate">
-                        {m.full_name || 'ስም አልተገለጸም'}
+                        {[m.title, m.full_name].filter(Boolean).join(' ') || 'ስም አልተገለጸም'}
                       </h3>
                       <p className="text-xs text-slate-600 truncate">
                         📧 {m.email || 'ኢሜይል የለም'}

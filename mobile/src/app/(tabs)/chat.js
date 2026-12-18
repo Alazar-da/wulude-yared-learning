@@ -14,6 +14,7 @@ import { PageHeader, Notice, confirmAsync } from '../../components/ui';
 import AudioMini from '../../components/AudioMini';
 import { useNetwork } from '../../components/OfflineBanner';
 import { downloadAndShare } from '../../components/MediaView';
+import { displayName } from '../../lib/options';
 
 const COLS = 'id, sender_id, body, image_path, audio_path, created_at';
 
@@ -79,7 +80,7 @@ export default function ChatScreen() {
       setMessages(ordered);
       saveCache('chat_messages', ordered);
 
-      const { data: pubs } = await api.from('members_public').select('id, full_name, role');
+      const { data: pubs } = await api.from('members_public').select('id, title, full_name, role');
       if (pubs) {
         const map = {};
         pubs.forEach((p) => {
@@ -259,7 +260,7 @@ export default function ChatScreen() {
                 }}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 2 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: mine ? C.gold : C.navy }}>{sender?.full_name || 'አባል'}</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: mine ? C.gold : C.navy }}>{displayName(sender) || 'አባል'}</Text>
                   {(mine || isStaff) && (
                     <Pressable onPress={() => handleDelete(m.id)} hitSlop={8}>
                       <Text style={{ fontSize: 10, opacity: 0.6 }}>🗑️</Text>

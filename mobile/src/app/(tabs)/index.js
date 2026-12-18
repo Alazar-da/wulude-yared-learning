@@ -13,6 +13,7 @@ import { Logo } from '../../components/Splash';
 import { useNetwork } from '../../components/OfflineBanner';
 import { AnnouncementCard, fetchAnnouncements } from '../../components/Announcements';
 import { useUnreadCount } from '../../lib/push';
+import { displayName } from '../../lib/options';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -86,7 +87,7 @@ export default function HomeScreen() {
             <Logo size={44} />
             <View style={{ flexShrink: 1 }}>
               <Text style={{ color: C.gold, fontWeight: '700', fontSize: 16 }} numberOfLines={1}>ውሉደ ያሬድ ዘ-ጃቴ</Text>
-              <Text style={{ color: C.slate300, fontSize: 11 }} numberOfLines={1}>ሰላም {member?.full_name || 'አባል'}</Text>
+              <Text style={{ color: C.slate300, fontSize: 11 }} numberOfLines={1}>ሰላም {displayName(member) || 'አባል'}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

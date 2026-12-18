@@ -286,7 +286,7 @@ export default function ProfilePage() {
 
           <div className="text-center sm:text-left flex-1 min-w-0">
             <h2 className="text-lg font-bold text-[#0F2042] truncate">
-              {member?.full_name || '—'}
+              {[member?.title, member?.full_name].filter(Boolean).join(' ') || '—'}
             </h2>
             {member?.christian_name && (
               <p className="text-xs text-slate-600">የክርስትና ስም፡ {member.christian_name}</p>

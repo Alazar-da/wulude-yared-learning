@@ -93,11 +93,12 @@ model library_items {
 
 model members {
   id                                              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title                                           String?
   full_name                                       String
   christian_name                                  String?
   parish                                          String
   phone                                           String
-  birth_year                                      Int
+  birth_year                                      Int?
   church_education                                String?
   is_ordained                                     Boolean              @default(false)
   school_level                                    String?

@@ -7,6 +7,7 @@ import { ATTENDANCE, ATTENDANCE_ORDER, kindOf, whenText } from '../../../lib/gat
 import { C } from '../../../lib/theme';
 import { Badge, Button, Card, Chip, Empty, Input, Loading, Notice, PageHeader, Screen, confirmAsync } from '../../../components/ui';
 import StaffGuard from '../../../components/StaffGuard';
+import { displayName } from '../../../lib/options';
 
 function AttendanceSheet() {
   const { id } = useLocalSearchParams();
@@ -28,7 +29,7 @@ function AttendanceSheet() {
     const [gRes, cRes, mRes, aRes] = await Promise.all([
       api.from('gatherings').select('*').eq('id', gid).maybeSingle(),
       api.from('gathering_codes').select('code').eq('gathering_id', gid).maybeSingle(),
-      api.from('members_public').select('id, full_name, christian_name, role, is_ordained').order('full_name'),
+      api.from('members_public').select('id, title, full_name, christian_name, role, is_ordained').order('full_name'),
       api.from('attendance').select('member_id, status, method').eq('gathering_id', gid),
     ]);
     const firstErr = gRes.error || mRes.error || aRes.error;
@@ -150,7 +151,7 @@ function AttendanceSheet() {
             <Card key={m.id} style={{ gap: 8, opacity: busy === m.id ? 0.6 : 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: C.navy }}>{m.full_name}</Text>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: C.navy }}>{displayName(m)}</Text>
                   {!!m.christian_name && <Text style={{ fontSize: 11, color: C.slate500 }}>{m.christian_name}</Text>}
                 </View>
                 {cur?.method === 'self' && <Badge bg={C.slate100}>📲 ራሱ ተመዝግቧል</Badge>}

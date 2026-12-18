@@ -299,6 +299,11 @@
     "optional": false,
     "native": "Uuid"
    },
+   "title": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
    "full_name": {
     "type": "String",
     "optional": false,
@@ -321,7 +326,7 @@
    },
    "birth_year": {
     "type": "Int",
-    "optional": false,
+    "optional": true,
     "native": null
    },
    "church_education": {
