@@ -5,6 +5,10 @@ A members' app for the deacons' association of Jate Kidane Mihret Cathedral
 (Android/iOS) and a website, and both share one server and one database. Everything
 on screen is in Amharic, with dates in the Ethiopian calendar.
 
+Members do not need to sign in. Admins can add every member (title, name, phone) and
+take attendance for every gathering themselves; members who have a phone can also use
+the app to follow lessons, zema and announcements.
+
 This is a learning project. It shows a full stack built from parts that are common
 in real apps: a React Native phone app, a Next.js website with its own API, a
 PostgreSQL database through Prisma, file storage on Cloudflare R2, sign-in with
@@ -26,7 +30,7 @@ tokens, role-based permissions and push notifications.
 | **Quizzes** | Multiple-choice, true/false and short-answer quizzes. Answers are graded on the server, so the correct answers never reach the phone before submitting. Optional attempt limits. |
 | **Questions & answers** | Members ask spiritual questions (with an optional photo or voice note). Teachers answer, and approved questions become visible to everyone. |
 | **Group chat** | Text, photos and voice messages for all members, refreshed every few seconds. |
-| **Gatherings & attendance** | Upcoming and past gatherings (Sunday class, zema practice, meetings, services, events). During a gathering a member taps "ተገኝቻለሁ" and types the code shown on screen. Arriving more than 15 minutes late is recorded as "late". Each member sees their own attendance rate. |
+| **Gatherings & attendance** | Upcoming and past gatherings (Sunday class, zema practice, meetings, services, events), each with its picture and description. Each member sees their own attendance rate. If an admin turns on self check-in for a gathering, members can tap "ተገኝቻለሁ" and type the code shown on screen. |
 | **Announcements & notifications** | Urgent, important and normal announcements, plus a notification inbox with an unread count. Phone push notifications arrive even when the app is closed. |
 | **Schedule** | The Sunday class time and any changes to it. |
 | **Profile** | View and edit your own details and photo, and turn on the weekly Sunday reminder alarm. |
@@ -38,8 +42,8 @@ tokens, role-based permissions and push notifications.
 | **Zema and e-library management** | Add, edit and delete hymns and library items, and upload audio, notation, PDFs and covers. |
 | **Quiz builder** | Create quizzes and questions, and see results. |
 | **Answer questions** | Answer and approve members' questions. |
-| **Gatherings** | Create, edit and delete gatherings, with an optional self check-in code and an optional notification to members. |
-| **Attendance sheet** | Mark each member present, late, excused or absent, or mark everyone left over as absent in one tap. |
+| **Gatherings** | Create, edit and delete gatherings: name, date and time, picture, description, place and who it is for. Saving can send a notification (in the app and as a phone push). Self check-in is off by default. Also on the website (`/admin/gatherings`). |
+| **Attendance sheet** | Mark each member present, late, excused or absent, or mark everyone left over as absent in one tap. Members without an account are on the sheet too. Works in the app and on the website. |
 | **Attendance report** | Each member's attendance rate over 30 days, 3 months, 1 year or all time. |
 | **Announcements and notifications** | Publish, pin and expire announcements, and send push notifications. |
 | **Analytics** | Members, quiz results and post views. |
@@ -186,6 +190,8 @@ legacy-supabase/     the old Supabase SQL, for reference only
 ```
 
 ## Known limits
+- Notifications only reach members who have the app; members added by an admin
+  without an account are not notified.
 - Chat checks for new messages every 4 seconds rather than updating instantly.
 - Members added by an admin have no app account. If such a person later signs up
   themselves, they appear twice and an admin should delete the older entry.

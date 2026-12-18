@@ -200,6 +200,11 @@
     "optional": false,
     "native": null
    },
+   "image_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
    "created_by": {
     "type": "String",
     "optional": true,

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { api } from '../../lib/api';
+import { api, MEDIA_BUCKET } from '../../lib/api';
+import { uploadPicked } from '../../lib/files';
 import { useAuth } from '../../lib/auth';
 import { GATHERING_KINDS, kindOf, whenText, isUpcoming } from '../../lib/gatherings';
 import { C } from '../../lib/theme';
 import { Badge, Button, Card, Chip, Input, Label, Notice, PageHeader, Screen, confirmAsync } from '../../components/ui';
-import { AudienceSelect, Toggle, sendNotification } from '../../components/AdminForm';
+import { AudienceSelect, FileBox, Toggle, removeFiles, sendNotification } from '../../components/AdminForm';
+import StorageImage from '../../components/StorageImage';
 import EthDateTime, { ethPartsFromDate, partsToIso } from '../../components/EthDateTime';
 import StaffGuard from '../../components/StaffGuard';
 
@@ -32,7 +34,9 @@ function GatheringsManager() {
   const [start, setStart] = useState(() => ethPartsFromDate(defaultStart()));
   const [hasEnd, setHasEnd] = useState(true);
   const [end, setEnd] = useState(() => ethPartsFromDate(new Date(defaultStart().getTime() + 2 * 3600000)));
-  const [selfCheckin, setSelfCheckin] = useState(true);
+  const [selfCheckin, setSelfCheckin] = useState(false);
+  const [image, setImage] = useState(null); // አዲስ የተመረጠ ምስል
+  const [existingImage, setExistingImage] = useState(null); // ቀድሞ የተጫነ
   const [code, setCode] = useState(randomCode);
   const [notify, setNotify] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -70,7 +74,9 @@ function GatheringsManager() {
     setStart(ethPartsFromDate(defaultStart()));
     setEnd(ethPartsFromDate(new Date(defaultStart().getTime() + 2 * 3600000)));
     setHasEnd(true);
-    setSelfCheckin(true);
+    setSelfCheckin(false);
+    setImage(null);
+    setExistingImage(null);
     setCode(randomCode());
     setNotify(true);
   }
@@ -86,6 +92,8 @@ function GatheringsManager() {
     setHasEnd(!!g.ends_at);
     if (g.ends_at) setEnd(ethPartsFromDate(g.ends_at));
     setSelfCheckin(g.self_checkin);
+    setImage(null);
+    setExistingImage(g.image_path || null);
     setNotify(false);
     const { data } = await api.from('gathering_codes').select('code').eq('gathering_id', g.id).maybeSingle();
     setCode(data?.code || '');
@@ -102,8 +110,16 @@ function GatheringsManager() {
     if (!startsAt) return setErr('የመጀመሪያው ቀን ትክክል አይደለም።');
     if (endsAt && new Date(endsAt) < new Date(startsAt)) return setErr('የመጨረሻው ሰዓት ከመጀመሪያው በፊት ሊሆን አይችልም።');
     setSaving(true);
+    let uploaded = null;
     try {
+      const old = editingId ? list.find((x) => x.id === editingId)?.image_path || null : null;
+      let imagePath = existingImage;
+      if (image) {
+        uploaded = (await uploadPicked(image, MEDIA_BUCKET, 'gatherings')).path;
+        imagePath = uploaded;
+      }
       const row = {
+        image_path: imagePath || null,
         title: title.trim(),
         kind,
         location: location.trim() || null,
@@ -123,6 +139,8 @@ function GatheringsManager() {
         if (error) throw error;
         saved = data;
       }
+      uploaded = null;
+      if (old && old !== saved.image_path) await removeFiles(MEDIA_BUCKET, [old]);
       if (selfCheckin && code.trim()) {
         const { error } = await api.from('gathering_codes').upsert({ gathering_id: saved.id, code: code.trim().toUpperCase() });
         if (error) throw error;
@@ -133,7 +151,7 @@ function GatheringsManager() {
         await sendNotification({
           createdBy: member.id,
           title: `${kindOf(kind).icon} ${saved.title}`,
-          body: `🕒 ${whenText(saved)}${saved.location ? ` • 📍 ${saved.location}` : ''}`,
+          body: `🕒 ${whenText(saved)}${saved.location ? ` • 📍 ${saved.location}` : ''}${saved.description ? `\n${saved.description.slice(0, 120)}` : ''}`,
           link: '/gatherings',
           kind: 'gathering',
           audience,
@@ -143,6 +161,7 @@ function GatheringsManager() {
       reset();
       await load();
     } catch (e) {
+      if (uploaded) await removeFiles(MEDIA_BUCKET, [uploaded]).catch(() => {});
       setErr(e?.message || 'ማስቀመጥ አልተቻለም።');
     } finally {
       setSaving(false);
@@ -153,6 +172,7 @@ function GatheringsManager() {
     if (!(await confirmAsync(`"${g.title}" ይጥፋ? የመገኘት መዝገቡም አብሮ ይጠፋል።`, 'አጥፋ'))) return;
     const { error } = await api.from('gatherings').delete().eq('id', g.id);
     if (error) return setErr(error.message);
+    if (g.image_path) await removeFiles(MEDIA_BUCKET, [g.image_path]).catch(() => {});
     if (editingId === g.id) reset();
     setList((l) => l.filter((x) => x.id !== g.id));
   }
@@ -168,26 +188,40 @@ function GatheringsManager() {
       <Card gold>
         <Text style={{ fontSize: 15, fontWeight: '800', color: C.navy }}>{editingId ? '✏️ ስብሰባ ማስተካከያ' : '➕ አዲስ ስብሰባ / መርሐ ግብር'}</Text>
         <Notice msg={msg} err={err} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {GATHERING_KINDS.map((k) => (
-            <Chip key={k.value} label={`${k.icon} ${k.label}`} active={kind === k.value} onPress={() => setKind(k.value)} />
-          ))}
-        </View>
         <View>
           <Label>ርዕስ *</Label>
           <Input value={title} onChangeText={setTitle} placeholder="ለምሳሌ፡ የወርሃዊ አባላት ስብሰባ" />
+        </View>
+        <EthDateTime label="የሚጀምርበት ቀን እና ሰዓት *" value={start} onChange={setStart} />
+        <FileBox
+          title="🖼️ ምስል / ፖስተር (አማራጭ)"
+          hint="በራሱ ይሳነሳል፤ ለአባላት ከስብሰባው ጋር ይታያል"
+          types={['image/*']}
+          file={image}
+          existing={existingImage}
+          onPick={setImage}
+          onError={setErr}
+          onClear={() => {
+            setImage(null);
+            setExistingImage(null);
+          }}
+        />
+        {!image && !!existingImage && <StorageImage path={existingImage} />}
+        <View>
+          <Label>ዝርዝር / አጀንዳ</Label>
+          <Input multiline value={description} onChangeText={setDescription} placeholder="የስብሰባው አጀንዳ ወይም ማስታወሻ..." />
         </View>
         <View>
           <Label>ቦታ</Label>
           <Input value={location} onChangeText={setLocation} placeholder="ለምሳሌ፡ የሰንበት ት/ቤት አዳራሽ" />
         </View>
-        <EthDateTime label="የሚጀምርበት ቀን እና ሰዓት *" value={start} onChange={setStart} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {GATHERING_KINDS.map((k) => (
+            <Chip key={k.value} label={`${k.icon} ${k.label}`} active={kind === k.value} onPress={() => setKind(k.value)} />
+          ))}
+        </View>
         <Toggle value={hasEnd} onChange={setHasEnd} on="⏱️ የሚያልቅበት ሰዓት አለው" off="⏱️ የሚያልቅበት ሰዓት የለም" />
         {hasEnd && <EthDateTime label="የሚያልቅበት ቀን እና ሰዓት" value={end} onChange={setEnd} />}
-        <View>
-          <Label>ዝርዝር / አጀንዳ</Label>
-          <Input multiline value={description} onChangeText={setDescription} placeholder="የስብሰባው አጀንዳ ወይም ማስታወሻ..." />
-        </View>
         <AudienceSelect value={audience} onChange={setAudience} />
         <Toggle
           value={selfCheckin}
@@ -224,6 +258,7 @@ function GatheringsManager() {
               {g.self_checkin && <Badge bg={C.slate100}>📲 ራስ-ምዝገባ</Badge>}
               {c && <Badge bg={C.greenBg} fg={C.greenText}>✅ {c.present}/{c.total}</Badge>}
             </View>
+            {!!g.image_path && <StorageImage path={g.image_path} />}
             <Text style={{ fontSize: 14, fontWeight: '800', color: C.navy }}>{g.title}</Text>
             <Text style={{ fontSize: 12, color: C.slate600 }}>🕒 {whenText(g)}</Text>
             {!!g.location && <Text style={{ fontSize: 12, color: C.slate600 }}>📍 {g.location}</Text>}

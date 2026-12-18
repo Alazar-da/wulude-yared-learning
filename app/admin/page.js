@@ -57,6 +57,13 @@ export default function AdminHubPage() {
       badge: stats.pending > 0 ? `${stats.pending} አዲስ` : null,
     },
     {
+      href: '/admin/gatherings',
+      icon: '📅',
+      title: 'ስብሰባዎች እና መገኘት',
+      desc: 'ስብሰባ ይፍጠሩ (ቀን፣ ምስል፣ መግለጫ) እና መገኘትን ይመዝግቡ',
+      badge: null,
+    },
+    {
       href: '/admin/posts',
       icon: '📢',
       title: 'አዲስ ልጥፍ / ፖስተር / ድምፅ',

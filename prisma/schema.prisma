@@ -62,6 +62,7 @@ model gatherings {
   ends_at         DateTime?        @db.Timestamptz(6)
   audience        String           @default("all")
   self_checkin    Boolean          @default(false)
+  image_path      String?
   created_by      String?          @db.Uuid
   created_at      DateTime         @default(now()) @db.Timestamptz(6)
   attendance      attendance[]

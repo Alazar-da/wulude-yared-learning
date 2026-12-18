@@ -8,6 +8,7 @@ import { ATTENDANCE, kindOf, whenText, isUpcoming, checkinOpen, rate, checkinErr
 import { C } from '../lib/theme';
 import { Badge, Button, Card, Chip, Empty, Input, Notice, PageHeader, Screen } from '../components/ui';
 import { useNetwork } from '../components/OfflineBanner';
+import StorageImage from '../components/StorageImage';
 
 function GatheringCard({ g, myStatus, onCheckedIn, canCheckIn }) {
   const [code, setCode] = useState('');
@@ -32,6 +33,7 @@ function GatheringCard({ g, myStatus, onCheckedIn, canCheckIn }) {
         <Badge>{k.icon} {k.label}</Badge>
         {a && <Badge bg={a.bg} fg={a.fg}>{a.short} {a.label}</Badge>}
       </View>
+      {!!g.image_path && <StorageImage path={g.image_path} />}
       <Text style={{ fontSize: 15, fontWeight: '800', color: C.navy }}>{g.title}</Text>
       <Text style={{ fontSize: 12, color: C.slate600 }}>🕒 {whenText(g)}</Text>
       {!!g.location && <Text style={{ fontSize: 12, color: C.slate600 }}>📍 {g.location}</Text>}
