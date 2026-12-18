@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { formatBytes, MAX_BYTES } from '../lib/files';
 import { C } from '../lib/theme';
 import { Button, Label, Select } from './ui';
@@ -82,7 +82,7 @@ export function AudienceSelect({ value, onChange }) {
 
 // ለአባላት ማሳወቂያ (በአፑ ውስጥ + push) ይልካል
 export async function sendNotification({ createdBy, title, body, link, kind = 'general', audience = 'all', push = true }) {
-  const { error } = await supabase.from('notifications').insert({
+  const { error } = await api.from('notifications').insert({
     created_by: createdBy,
     title,
     body: body || null,
@@ -99,7 +99,7 @@ export async function removeFiles(bucket, paths) {
   const list = paths.filter(Boolean);
   if (list.length === 0) return;
   try {
-    await supabase.storage.from(bucket).remove(list);
+    await api.storage.from(bucket).remove(list);
   } catch {
     // ignore
   }

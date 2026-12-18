@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
-import { supabase, isStaffRole } from '../../lib/supabase';
+import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { C } from '../../lib/theme';
 import { PageHeader, Screen } from '../../components/ui';
@@ -16,10 +16,10 @@ export default function AdminHub() {
       (async () => {
         try {
           const [p, t, po, q] = await Promise.all([
-            supabase.from('members').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-            supabase.from('members').select('id', { count: 'exact', head: true }),
-            supabase.from('posts').select('id', { count: 'exact', head: true }),
-            supabase.from('quizzes').select('id', { count: 'exact', head: true }),
+            api.from('members').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+            api.from('members').select('id', { count: 'exact', head: true }),
+            api.from('posts').select('id', { count: 'exact', head: true }),
+            api.from('quizzes').select('id', { count: 'exact', head: true }),
           ]);
           setStats({ pending: p.count || 0, total: t.count || 0, posts: po.count || 0, quizzes: q.count || 0 });
         } catch {

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../../lib/supabase/client';
+import { createClient } from '../../../lib/api/client';
 import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
 
@@ -47,7 +47,7 @@ async function compressImageIfNeeded(file) {
 }
 
 export default function AdminPostsPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [userId, setUserId] = useState(null);
@@ -65,12 +65,12 @@ export default function AdminPostsPage() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         router.replace('/login');
         return;
       }
-      const { data: m } = await supabase
+      const { data: m } = await api
         .from('members')
         .select('id, role')
         .eq('id', user.id)
@@ -81,7 +81,7 @@ export default function AdminPostsPage() {
       }
       setUserId(user.id);
     })();
-  }, [supabase, router]);
+  }, [api, router]);
 
   async function uploadToMedia(file, folder) {
     const isImg = file.type?.startsWith('image/');
@@ -90,7 +90,7 @@ export default function AdminPostsPage() {
     const contentType = isImg ? 'image/jpeg' : file.type || 'application/octet-stream';
     const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
-    const { error } = await supabase.storage
+    const { error } = await api.storage
       .from('media')
       .upload(path, payload, { upsert: false, contentType });
     if (error) throw error;
@@ -128,7 +128,7 @@ export default function AdminPostsPage() {
         coverPath = await uploadToMedia(coverFile, 'covers');
       }
 
-      const { error: insErr } = await supabase.from('posts').insert({
+      const { error: insErr } = await api.from('posts').insert({
         author_id: userId,
         kind,
         title: title.trim(),

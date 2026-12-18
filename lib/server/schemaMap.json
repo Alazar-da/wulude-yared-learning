@@ -1,0 +1,973 @@
+{
+ "announcements": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "body": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "priority": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "pinned": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "image_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "audience": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "expires_at": {
+    "type": "DateTime",
+    "optional": true,
+    "native": "Timestamptz"
+   },
+   "created_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "attendance": {
+  "fields": {
+   "gathering_id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "member_id": {
+    "type": "String",
+    "optional": false,
+    "native": "Uuid"
+   },
+   "status": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "note": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "method": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "marked_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "marked_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "gathering_id",
+   "member_id"
+  ]
+ },
+ "chat_messages": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "sender_id": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "body": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "image_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "audio_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "gathering_codes": {
+  "fields": {
+   "gathering_id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "code": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   }
+  },
+  "pk": [
+   "gathering_id"
+  ]
+ },
+ "gatherings": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "kind": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "description": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "location": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "starts_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "ends_at": {
+    "type": "DateTime",
+    "optional": true,
+    "native": "Timestamptz"
+   },
+   "audience": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "self_checkin": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "created_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "library_items": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "author": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "description": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "kind": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "category": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "file_path": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "cover_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "mime_type": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "file_size": {
+    "type": "BigInt",
+    "optional": true,
+    "native": null
+   },
+   "allow_download": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "audience": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "created_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "members": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "optional": false,
+    "native": "Uuid"
+   },
+   "full_name": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "christian_name": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "parish": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "phone": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "birth_year": {
+    "type": "Int",
+    "optional": false,
+    "native": null
+   },
+   "church_education": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "is_ordained": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "school_level": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "employed": {
+    "type": "Boolean",
+    "optional": true,
+    "native": null
+   },
+   "work_field": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "interests": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "instagram": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "tiktok": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "data_consent_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "guardian_consent_at": {
+    "type": "DateTime",
+    "optional": true,
+    "native": "Timestamptz"
+   },
+   "status": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "role": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "email": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "birth_date": {
+    "type": "DateTime",
+    "optional": true,
+    "native": "Date"
+   },
+   "age": {
+    "type": "Int",
+    "optional": true,
+    "native": null
+   },
+   "status_type": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "talent": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "avatar_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "bio": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "sefer": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "deacon_year": {
+    "type": "Int",
+    "optional": true,
+    "native": null
+   },
+   "abinet_school": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "is_sunday_school": {
+    "type": "Boolean",
+    "optional": true,
+    "native": null
+   },
+   "service_role": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "spiritual_father": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "telegram": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "added_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "admin_note": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "notification_reads": {
+  "fields": {
+   "notification_id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "member_id": {
+    "type": "String",
+    "optional": false,
+    "native": "Uuid"
+   },
+   "read_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "notification_id",
+   "member_id"
+  ]
+ },
+ "notifications": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "member_id": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "body": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "link": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "kind": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "audience": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "push": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "created_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "post_views": {
+  "fields": {
+   "post_id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "member_id": {
+    "type": "String",
+    "optional": false,
+    "native": "Uuid"
+   },
+   "viewed_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "post_id",
+   "member_id"
+  ]
+ },
+ "posts": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "author_id": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "kind": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "body": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "file_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "audience": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "cover_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "allow_download": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "push_tokens": {
+  "fields": {
+   "token": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "member_id": {
+    "type": "String",
+    "optional": false,
+    "native": "Uuid"
+   },
+   "platform": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "updated_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "token"
+  ]
+ },
+ "questions": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "asker_id": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "body": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "file_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "approved": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "answer": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "answer_file_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "answered_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "quiz_attempts": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "quiz_id": {
+    "type": "BigInt",
+    "optional": true,
+    "native": null
+   },
+   "member_id": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "score": {
+    "type": "Int",
+    "optional": true,
+    "native": null
+   },
+   "total": {
+    "type": "Int",
+    "optional": true,
+    "native": null
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "answers": {
+    "type": "Json",
+    "optional": true,
+    "native": null
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "quiz_questions": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "quiz_id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "question_type": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "question": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "options": {
+    "type": "Json",
+    "optional": true,
+    "native": null
+   },
+   "correct_index": {
+    "type": "Int",
+    "optional": true,
+    "native": null
+   },
+   "correct_text": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "explanation": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "quizzes": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "created_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "max_attempts": {
+    "type": "Int",
+    "optional": true,
+    "native": null
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "schedule_changes": {
+  "fields": {
+   "lesson_date": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Date"
+   },
+   "start_time": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Time"
+   },
+   "note": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   }
+  },
+  "pk": [
+   "lesson_date"
+  ]
+ },
+ "zema": {
+  "fields": {
+   "id": {
+    "type": "BigInt",
+    "optional": false,
+    "native": null
+   },
+   "title": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "category": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "mode": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "season": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "lyrics": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "notes": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "audio_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "notation_path": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "audience": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "published": {
+    "type": "Boolean",
+    "optional": false,
+    "native": null
+   },
+   "created_by": {
+    "type": "String",
+    "optional": true,
+    "native": "Uuid"
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ },
+ "users": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "optional": false,
+    "native": "Uuid"
+   },
+   "email": {
+    "type": "String",
+    "optional": false,
+    "native": null
+   },
+   "password_hash": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "google_sub": {
+    "type": "String",
+    "optional": true,
+    "native": null
+   },
+   "token_version": {
+    "type": "Int",
+    "optional": false,
+    "native": null
+   },
+   "created_at": {
+    "type": "DateTime",
+    "optional": false,
+    "native": "Timestamptz"
+   },
+   "last_sign_in_at": {
+    "type": "DateTime",
+    "optional": true,
+    "native": "Timestamptz"
+   }
+  },
+  "pk": [
+   "id"
+  ]
+ }
+}

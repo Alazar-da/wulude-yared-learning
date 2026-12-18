@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useAuth } from '../lib/auth';
-import { STAFF_ROLES } from '../lib/supabase';
+import { STAFF_ROLES } from '../lib/api';
 import Splash from './Splash';
 
 // የአስተዳዳሪ ገጾችን ለሠራተኞች (staff) ብቻ ይከፍታል

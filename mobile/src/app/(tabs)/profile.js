@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { supabase, signedUrl } from '../../lib/supabase';
+import { api, signedUrl } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { compressImage, uploadUri } from '../../lib/files';
 import { isAlarmEnabled, enableSundayAlarms, disableSundayAlarms } from '../../lib/alarms';
@@ -71,7 +71,7 @@ export default function ProfileScreen() {
       const uri = await compressImage(res.assets[0].uri, 512, 0.8);
       const path = `avatars/${member.id}/avatar_${Date.now()}.jpg`;
       await uploadUri(uri, path, 'image/jpeg');
-      const { error } = await supabase.from('members').update({ avatar_path: path }).eq('id', member.id);
+      const { error } = await api.from('members').update({ avatar_path: path }).eq('id', member.id);
       if (error) throw error;
       setMember({ ...member, avatar_path: path });
       setMsg('የፕሮፋይል ፎቶዎ ተቀይሯል!');
@@ -109,7 +109,7 @@ export default function ProfileScreen() {
       spiritual_father: form.spiritual_father.trim() || null,
       bio: form.bio.trim() || null,
     };
-    const { data: updated, error } = await supabase.from('members').update(payload).eq('id', member.id).select('*').single();
+    const { data: updated, error } = await api.from('members').update(payload).eq('id', member.id).select('*').single();
     setSaving(false);
     if (error) return setErr(error.message || 'ማስተካከል አልተቻለም።');
     setMember(updated);

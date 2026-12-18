@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import PageHeader from '../../components/PageHeader';
@@ -40,7 +40,7 @@ async function compressChatImage(file) {
 }
 
 function ChatMedia({ imagePath, audioPath }) {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const [imgUrl, setImgUrl] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
 
@@ -49,18 +49,18 @@ function ChatMedia({ imagePath, audioPath }) {
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
     (async () => {
       if (imagePath) {
-        const { data } = await supabase.storage.from('media').createSignedUrl(imagePath, 3600);
+        const { data } = await api.storage.from('media').createSignedUrl(imagePath, 3600);
         if (data?.signedUrl && active) setImgUrl(data.signedUrl);
       }
       if (audioPath) {
-        const { data } = await supabase.storage.from('media').createSignedUrl(audioPath, 3600);
+        const { data } = await api.storage.from('media').createSignedUrl(audioPath, 3600);
         if (data?.signedUrl && active) setAudioUrl(data.signedUrl);
       }
     })();
     return () => {
       active = false;
     };
-  }, [imagePath, audioPath, supabase]);
+  }, [imagePath, audioPath, api]);
 
   return (
     <div className="space-y-1.5 mt-1">
@@ -88,7 +88,7 @@ function ChatMedia({ imagePath, audioPath }) {
 }
 
 export default function ChatPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const bottomRef = useRef(null);
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -104,7 +104,7 @@ export default function ChatPage() {
 
   async function fetchMessages() {
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-    const { data: msgs, error: mErr } = await supabase
+    const { data: msgs, error: mErr } = await api
       .from('chat_messages')
       .select('id, sender_id, body, image_path, audio_path, created_at')
       .order('created_at', { ascending: true })
@@ -120,7 +120,7 @@ export default function ChatPage() {
       saveCache('chat_messages', msgs);
     }
 
-    const { data: pubs } = await supabase
+    const { data: pubs } = await api
       .from('members_public')
       .select('id, full_name, role');
     if (pubs) {
@@ -138,9 +138,9 @@ export default function ChatPage() {
 
     (async () => {
       if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (user) {
-        const { data: m } = await supabase
+        const { data: m } = await api
           .from('members')
           .select('*')
           .eq('id', user.id)
@@ -152,7 +152,7 @@ export default function ChatPage() {
       }
       await fetchMessages();
 
-      channel = supabase
+      channel = api
         .channel('public:chat_messages')
         .on(
           'postgres_changes',
@@ -165,9 +165,9 @@ export default function ChatPage() {
     })();
 
     return () => {
-      if (channel) supabase.removeChannel(channel);
+      if (channel) api.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [api]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -184,7 +184,7 @@ export default function ChatPage() {
     }
 
     setSending(true);
-    const { data, error: insErr } = await supabase
+    const { data, error: insErr } = await api
       .from('chat_messages')
       .insert({
         sender_id: me.id,
@@ -218,12 +218,12 @@ export default function ChatPage() {
     try {
       const compressed = await compressChatImage(file);
       const path = `chat/${me.id}/${Date.now()}.jpg`;
-      const { error: upErr } = await supabase.storage
+      const { error: upErr } = await api.storage
         .from('media')
         .upload(path, compressed, { contentType: 'image/jpeg' });
       if (upErr) throw upErr;
 
-      const { data, error: insErr } = await supabase
+      const { data, error: insErr } = await api
         .from('chat_messages')
         .insert({
           sender_id: me.id,
@@ -257,10 +257,10 @@ export default function ChatPage() {
     try {
       const ext = file.name.split('.').pop() || 'mp3';
       const path = `chat/${me.id}/audio_${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('media').upload(path, file);
+      const { error: upErr } = await api.storage.from('media').upload(path, file);
       if (upErr) throw upErr;
 
-      const { data, error: insErr } = await supabase
+      const { data, error: insErr } = await api
         .from('chat_messages')
         .insert({
           sender_id: me.id,
@@ -305,12 +305,12 @@ export default function ChatPage() {
         setSending(true);
         try {
           const path = `chat/${me.id}/voice_${Date.now()}.webm`;
-          const { error: upErr } = await supabase.storage
+          const { error: upErr } = await api.storage
             .from('media')
             .upload(path, blob, { contentType: 'audio/webm' });
           if (upErr) throw upErr;
 
-          const { data, error: insErr } = await supabase
+          const { data, error: insErr } = await api
             .from('chat_messages')
             .insert({
               sender_id: me.id,
@@ -341,7 +341,7 @@ export default function ChatPage() {
   }
 
   async function handleDelete(msgId) {
-    const { error: delErr } = await supabase.from('chat_messages').delete().eq('id', msgId);
+    const { error: delErr } = await api.from('chat_messages').delete().eq('id', msgId);
     if (!delErr) {
       const next = messages.filter((m) => m.id !== msgId);
       setMessages(next);

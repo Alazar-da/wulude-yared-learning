@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import {
   formatEthiopianDate,
@@ -11,7 +11,7 @@ import PageHeader from '../../components/PageHeader';
 import BottomNav from '../../components/BottomNav';
 
 export default function SchedulePage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
 
   const [me, setMe] = useState(() => loadCache('home_member', null));
   const [items, setItems] = useState(() => loadCache('schedule_list', []));
@@ -24,7 +24,7 @@ export default function SchedulePage() {
 
   async function loadSchedules() {
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('schedule_changes')
       .select('lesson_date, start_time, note')
       .order('lesson_date', { ascending: true });
@@ -41,9 +41,9 @@ export default function SchedulePage() {
   useEffect(() => {
     (async () => {
       if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (user) {
-        const { data: m } = await supabase
+        const { data: m } = await api
           .from('members')
           .select('*')
           .eq('id', user.id)
@@ -55,7 +55,7 @@ export default function SchedulePage() {
       }
       await loadSchedules();
     })();
-  }, [supabase]);
+  }, [api]);
 
   async function handleSave(e) {
     e.preventDefault();
@@ -66,7 +66,7 @@ export default function SchedulePage() {
       return;
     }
     setSaving(true);
-    const { error } = await supabase
+    const { error } = await api
       .from('schedule_changes')
       .upsert(
         {
@@ -88,7 +88,7 @@ export default function SchedulePage() {
   }
 
   async function handleDelete(dateStr) {
-    const { error } = await supabase
+    const { error } = await api
       .from('schedule_changes')
       .delete()
       .eq('lesson_date', dateStr);

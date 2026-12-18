@@ -1,0 +1,294 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model announcements {
+  id         BigInt    @id @default(autoincrement())
+  title      String
+  body       String?
+  priority   String    @default("normal")
+  pinned     Boolean   @default(false)
+  image_path String?
+  audience   String    @default("all")
+  expires_at DateTime? @db.Timestamptz(6)
+  created_by String?   @db.Uuid
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  members    members?  @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+}
+
+model attendance {
+  gathering_id                          BigInt
+  member_id                             String     @db.Uuid
+  status                                String
+  note                                  String?
+  method                                String     @default("admin")
+  marked_by                             String?    @db.Uuid
+  marked_at                             DateTime   @default(now()) @db.Timestamptz(6)
+  gatherings                            gatherings @relation(fields: [gathering_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  members_attendance_marked_byTomembers members?   @relation("attendance_marked_byTomembers", fields: [marked_by], references: [id], onUpdate: NoAction)
+  members_attendance_member_idTomembers members    @relation("attendance_member_idTomembers", fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([gathering_id, member_id])
+  @@index([member_id], map: "attendance_member_idx")
+}
+
+model chat_messages {
+  id         BigInt   @id @default(autoincrement())
+  sender_id  String?  @db.Uuid
+  body       String?
+  image_path String?
+  audio_path String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  members    members? @relation(fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model gathering_codes {
+  gathering_id BigInt     @id
+  code         String
+  gatherings   gatherings @relation(fields: [gathering_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model gatherings {
+  id              BigInt           @id @default(autoincrement())
+  title           String
+  kind            String           @default("meeting")
+  description     String?
+  location        String?
+  starts_at       DateTime         @db.Timestamptz(6)
+  ends_at         DateTime?        @db.Timestamptz(6)
+  audience        String           @default("all")
+  self_checkin    Boolean          @default(false)
+  created_by      String?          @db.Uuid
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  attendance      attendance[]
+  gathering_codes gathering_codes?
+  members         members?         @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+
+  @@index([starts_at(sort: Desc)], map: "gatherings_starts_idx")
+}
+
+model library_items {
+  id             BigInt   @id @default(autoincrement())
+  title          String
+  author         String?
+  description    String?
+  kind           String   @default("book")
+  category       String?
+  file_path      String
+  cover_path     String?
+  mime_type      String?
+  file_size      BigInt?
+  allow_download Boolean  @default(true)
+  audience       String   @default("all")
+  created_by     String?  @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  members        members? @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+
+  @@index([kind])
+}
+
+model members {
+  id                                              String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  full_name                                       String
+  christian_name                                  String?
+  parish                                          String
+  phone                                           String
+  birth_year                                      Int
+  church_education                                String?
+  is_ordained                                     Boolean              @default(false)
+  school_level                                    String?
+  employed                                        Boolean?
+  work_field                                      String?
+  interests                                       String?
+  instagram                                       String?
+  tiktok                                          String?
+  data_consent_at                                 DateTime             @db.Timestamptz(6)
+  guardian_consent_at                             DateTime?            @db.Timestamptz(6)
+  status                                          String               @default("pending")
+  role                                            String               @default("member")
+  created_at                                      DateTime             @default(now()) @db.Timestamptz(6)
+  email                                           String?
+  birth_date                                      DateTime?            @db.Date
+  age                                             Int?
+  status_type                                     String?
+  talent                                          String?
+  avatar_path                                     String?
+  bio                                             String?
+  sefer                                           String?
+  deacon_year                                     Int?
+  abinet_school                                   String?
+  is_sunday_school                                Boolean?             @default(false)
+  service_role                                    String?
+  spiritual_father                                String?
+  telegram                                        String?
+  added_by                                        String?              @db.Uuid
+  admin_note                                      String?
+  announcements                                   announcements[]
+  attendance_attendance_marked_byTomembers        attendance[]         @relation("attendance_marked_byTomembers")
+  attendance_attendance_member_idTomembers        attendance[]         @relation("attendance_member_idTomembers")
+  chat_messages                                   chat_messages[]
+  gatherings                                      gatherings[]
+  library_items                                   library_items[]
+  notification_reads                              notification_reads[]
+  notifications_notifications_created_byTomembers notifications[]      @relation("notifications_created_byTomembers")
+  notifications_notifications_member_idTomembers  notifications[]      @relation("notifications_member_idTomembers")
+  post_views                                      post_views[]
+  posts                                           posts[]
+  push_tokens                                     push_tokens[]
+  questions_questions_answered_byTomembers        questions[]          @relation("questions_answered_byTomembers")
+  questions_questions_asker_idTomembers           questions[]          @relation("questions_asker_idTomembers")
+  quiz_attempts                                   quiz_attempts[]
+  quizzes                                         quizzes[]
+  zema                                            zema[]
+}
+
+model notification_reads {
+  notification_id BigInt
+  member_id       String        @db.Uuid
+  read_at         DateTime      @default(now()) @db.Timestamptz(6)
+  members         members       @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  notifications   notifications @relation(fields: [notification_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([notification_id, member_id])
+}
+
+model notifications {
+  id                                        BigInt               @id @default(autoincrement())
+  member_id                                 String?              @db.Uuid
+  title                                     String
+  body                                      String?
+  link                                      String?
+  kind                                      String               @default("general")
+  audience                                  String               @default("all")
+  push                                      Boolean              @default(true)
+  created_by                                String?              @db.Uuid
+  created_at                                DateTime             @default(now()) @db.Timestamptz(6)
+  notification_reads                        notification_reads[]
+  members_notifications_created_byTomembers members?             @relation("notifications_created_byTomembers", fields: [created_by], references: [id], onUpdate: NoAction)
+  members_notifications_member_idTomembers  members?             @relation("notifications_member_idTomembers", fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([member_id, created_at(sort: Desc)], map: "notifications_member_idx")
+}
+
+model post_views {
+  post_id   BigInt
+  member_id String   @db.Uuid
+  viewed_at DateTime @default(now()) @db.Timestamptz(6)
+  members   members  @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  posts     posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([post_id, member_id])
+}
+
+model posts {
+  id             BigInt       @id @default(autoincrement())
+  author_id      String?      @db.Uuid
+  kind           String
+  title          String
+  body           String?
+  file_path      String?
+  audience       String       @default("all")
+  created_at     DateTime     @default(now()) @db.Timestamptz(6)
+  cover_path     String?
+  allow_download Boolean      @default(false)
+  post_views     post_views[]
+  members        members?     @relation(fields: [author_id], references: [id], onUpdate: NoAction)
+}
+
+model push_tokens {
+  token      String   @id
+  member_id  String   @db.Uuid
+  platform   String?
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  members    members  @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model questions {
+  id                                     BigInt   @id @default(autoincrement())
+  asker_id                               String?  @db.Uuid
+  body                                   String?
+  file_path                              String?
+  approved                               Boolean  @default(false)
+  answer                                 String?
+  answer_file_path                       String?
+  answered_by                            String?  @db.Uuid
+  created_at                             DateTime @default(now()) @db.Timestamptz(6)
+  members_questions_answered_byTomembers members? @relation("questions_answered_byTomembers", fields: [answered_by], references: [id], onUpdate: NoAction)
+  members_questions_asker_idTomembers    members? @relation("questions_asker_idTomembers", fields: [asker_id], references: [id], onUpdate: NoAction)
+}
+
+model quiz_attempts {
+  id         BigInt   @id @default(autoincrement())
+  quiz_id    BigInt?
+  member_id  String?  @db.Uuid
+  score      Int?
+  total      Int?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  answers    Json?
+  members    members? @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  quizzes    quizzes? @relation(fields: [quiz_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model quiz_questions {
+  id            BigInt  @id @default(autoincrement())
+  quiz_id       BigInt
+  question_type String  @default("mcq")
+  question      String
+  options       Json?
+  correct_index Int?
+  correct_text  String?
+  explanation   String?
+  quizzes       quizzes @relation(fields: [quiz_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model quizzes {
+  id             BigInt           @id @default(autoincrement())
+  title          String
+  created_by     String?          @db.Uuid
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  max_attempts   Int?
+  quiz_attempts  quiz_attempts[]
+  quiz_questions quiz_questions[]
+  members        members?         @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+}
+
+model schedule_changes {
+  lesson_date DateTime @id @db.Date
+  start_time  DateTime @db.Time(6)
+  note        String?
+}
+
+model zema {
+  id            BigInt   @id @default(autoincrement())
+  title         String
+  category      String   @default("mezmur")
+  mode          String?
+  season        String?
+  lyrics        String?
+  notes         String?
+  audio_path    String?
+  notation_path String?
+  audience      String   @default("all")
+  published     Boolean  @default(true)
+  created_by    String?  @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  members       members? @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+
+  @@index([category])
+}
+
+// Sign-in accounts (replaces Supabase auth.users). members.id equals users.id for
+// members who have an account; members added by an admin have no users row.
+model users {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique
+  password_hash   String?
+  google_sub      String?   @unique
+  token_version   Int       @default(0)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  last_sign_in_at DateTime? @db.Timestamptz(6)
+}

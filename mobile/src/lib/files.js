@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { File, Directory, Paths } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { SaveFormat } from 'expo-image-manipulator';
-import { supabase, MEDIA_BUCKET } from './supabase';
+import { api, MEDIA_BUCKET } from './api';
 
 export const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -95,11 +95,11 @@ async function readBytes(uri) {
   return await new File(uri).arrayBuffer();
 }
 
-// የአካባቢ ፋይልን (uri) ወደ Supabase Storage ይጭናል (bucket ካልተሰጠ 'media')
+// የአካባቢ ፋይልን (uri) ወደ ፋይል ማከማቻው (Cloudflare R2) ይጭናል (bucket ካልተሰጠ 'media')
 export async function uploadUri(uri, path, contentType, bucket = MEDIA_BUCKET) {
   const body = await readBytes(uri);
   if (body.byteLength > MAX_BYTES) throw new Error('ፋይሉ ከ50MB በላይ ነው።');
-  const { error } = await supabase.storage
+  const { error } = await api.storage
     .from(bucket)
     .upload(path, body, { contentType: contentType || 'application/octet-stream', upsert: false });
   if (error) throw error;

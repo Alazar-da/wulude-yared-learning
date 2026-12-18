@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '../lib/supabase/client';
+import { createClient } from '../lib/api/client';
 import { loadCache, saveCache } from '../lib/offlineCache';
 import {
   formatEthiopianDate,
@@ -13,7 +13,7 @@ import PostFeed from '../components/PostFeed';
 import BottomNav from '../components/BottomNav';
 
 export default function HomePage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [member, setMember] = useState(() => loadCache('home_member', null));
@@ -32,13 +32,13 @@ export default function HomePage() {
       }
 
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await api.auth.getUser();
         if (!user) {
           if (active) router.replace('/login');
           return;
         }
 
-        const { data: m } = await supabase
+        const { data: m } = await api
           .from('members')
           .select('*')
           .eq('id', user.id)
@@ -49,7 +49,7 @@ export default function HomePage() {
           return;
         }
         if (m.status === 'rejected') {
-          await supabase.auth.signOut();
+          await api.auth.signOut();
           if (active) router.replace('/login');
           return;
         }
@@ -63,12 +63,12 @@ export default function HomePage() {
         const todayIso = new Date().toISOString().slice(0, 10);
 
         const [postsRes, schedRes] = await Promise.all([
-          supabase
+          api
             .from('posts')
             .select('*')
             .order('created_at', { ascending: false })
             .limit(40),
-          supabase
+          api
             .from('schedule_changes')
             .select('*')
             .gte('lesson_date', todayIso)
@@ -89,7 +89,7 @@ export default function HomePage() {
 
         const staff = ['admin', 'main_admin', 'staff', 'teacher'].includes(m.role);
         if (staff) {
-          const { count } = await supabase
+          const { count } = await api
             .from('members')
             .select('id', { count: 'exact', head: true })
             .eq('status', 'pending');
@@ -106,7 +106,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [supabase, router]);
+  }, [api, router]);
 
   if (booting) {
     return (

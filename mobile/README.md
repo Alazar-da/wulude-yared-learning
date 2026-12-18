@@ -2,14 +2,15 @@
 
 This is the native mobile version of the app, built with **Expo SDK 58 + Expo Router**.
 It replaces the Capacitor wrapper (which only loaded the Vercel website inside a WebView).
-The Next.js web app in the parent folder is unchanged and keeps working; both use the same Supabase project.
+The app talks to the API in the Next.js website (parent folder, `app/api`), which stores
+data in Prisma Postgres and files in Cloudflare R2. Setup of the server is in `../README.md`.
 
 ## Run it
 
 ```bash
 cd mobile
 npm install
-cp .env.example .env          # fill in the same Supabase URL + anon key as the web app
+cp .env.example .env          # EXPO_PUBLIC_API_URL = the website's address
 npx expo start                # then press "a" for Android, or scan with a dev build
 ```
 
@@ -28,46 +29,13 @@ Build an installable APK for members:
 npx eas-cli@latest build --profile preview --platform android
 ```
 
-## One-time Supabase setting
-
-For e-mail confirmation, password reset and Google sign-in to return to the app, add this
-redirect URL in **Supabase Dashboard → Authentication → URL Configuration → Redirect URLs**:
-
-```
-wuludeyared://**
-```
-
-## Database files (run once, in order, in the Supabase SQL Editor)
-
-1. `../db_fixes_2026_12.sql`: server-side quiz grading, the staff role, the admin member list.
-2. `../features_2026_12.sql`: zema library, e-library, announcements, notifications and push.
-   It also creates two private storage buckets: `zema` (hymn audio and notation) and
-   `library` (books, audio, video, documents), each limited to 50 MB per file.
-
-3. `../members_gatherings_2026_12.sql`: gatherings, attendance and member create/edit/delete.
-
-## Test locally without touching the real database
-
-Docker Desktop must be running. From the repository root:
-
-```
-npx supabase start      # first time downloads the images; applies supabase/migrations + seed.sql
-npx supabase db reset   # wipe and re-seed the local database
-npx supabase stop
-```
-
-Then create `mobile/.env.local` with `EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321` and the
-`ANON_KEY` that `npx supabase status` prints, and run `npm run web` (or `npm start`).
-The test accounts are listed at the top of `supabase/seed.sql`.
-`supabase/migrations` holds copies of the SQL files above plus two `local_reconstruct`
-files that rebuild tables production already has; do not run those two on production.
+`src/lib/apiClient.js` is a copy of the website's `lib/apiClient.js`. Change both together.
 
 ## Push notifications
 
 Push needs an EAS project id, so run `npx eas-cli@latest init` once (it writes the id into
 `app.json`). Android push does not work in Expo Go; use a development or preview build.
-New notifications are sent from the database through the `pg_net` extension, so no
-server or Edge Function is needed.
+The website's server sends the pushes through Expo when a notification is created.
 
 ## Where things are
 

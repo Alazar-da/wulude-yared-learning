@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
@@ -33,7 +33,7 @@ function QuizEditor() {
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('quizzes').select('id, title, created_at').order('created_at', { ascending: false });
+    const { data } = await api.from('quizzes').select('id, title, created_at').order('created_at', { ascending: false });
     if (data) setQuizzes(data);
   }, []);
 
@@ -58,7 +58,7 @@ function QuizEditor() {
     }
     setSaving(true);
     try {
-      const { data: quiz, error: qErr } = await supabase
+      const { data: quiz, error: qErr } = await api
         .from('quizzes')
         .insert({ title: title.trim(), created_by: member.id })
         .select('id, title, created_at')
@@ -75,7 +75,7 @@ function QuizEditor() {
           return { ...base, question_type: 'essay', options: null, correct_index: null, correct_text: q.correct_text.trim() || null };
         return { ...base, question_type: 'mcq', options: q.options.map((o) => o.trim()), correct_index: Number(q.correct_index) || 0, correct_text: null };
       });
-      const { error: qqErr } = await supabase.from('quiz_questions').insert(rows);
+      const { error: qqErr } = await api.from('quiz_questions').insert(rows);
       if (qqErr) throw qqErr;
       setTitle('');
       setQuestions([EMPTY_Q()]);
@@ -90,8 +90,8 @@ function QuizEditor() {
 
   async function deleteQuiz(id) {
     if (!(await confirmAsync('ይህን ፈተና ማጥፋት ይፈልጋሉ?', 'አጥፋ'))) return;
-    await supabase.from('quiz_questions').delete().eq('quiz_id', id);
-    await supabase.from('quizzes').delete().eq('id', id);
+    await api.from('quiz_questions').delete().eq('quiz_id', id);
+    await api.from('quizzes').delete().eq('id', id);
     setQuizzes((prev) => prev.filter((q) => q.id !== id));
   }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { compressImage, uploadUri, fileExt } from '../../lib/files';
 import { C } from '../../lib/theme';
@@ -53,7 +53,7 @@ function PostsForm() {
     try {
       const filePath = mediaFile && kind !== 'text' ? await uploadAsset(mediaFile, 'posts') : null;
       const coverPath = coverFile && kind === 'audio' ? await uploadAsset(coverFile, 'covers') : null;
-      const { error } = await supabase.from('posts').insert({
+      const { error } = await api.from('posts').insert({
         author_id: member.id,
         kind,
         title: title.trim(),

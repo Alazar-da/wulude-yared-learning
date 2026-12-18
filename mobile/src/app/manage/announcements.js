@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { supabase, MEDIA_BUCKET } from '../../lib/supabase';
+import { api, MEDIA_BUCKET } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { uploadPicked } from '../../lib/files';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
@@ -35,7 +35,7 @@ function AnnouncementsManager() {
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(100);
+    const { data } = await api.from('announcements').select('*').order('created_at', { ascending: false }).limit(100);
     if (data) setList(data);
   }, []);
 
@@ -52,7 +52,7 @@ function AnnouncementsManager() {
     try {
       if (image) imagePath = (await uploadPicked(image, MEDIA_BUCKET, 'announcements')).path;
       const days = Number(expiry);
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('announcements')
         .insert({
           title: title.trim(),
@@ -93,13 +93,13 @@ function AnnouncementsManager() {
   }
 
   async function togglePin(a) {
-    const { error } = await supabase.from('announcements').update({ pinned: !a.pinned }).eq('id', a.id);
+    const { error } = await api.from('announcements').update({ pinned: !a.pinned }).eq('id', a.id);
     if (!error) setList((l) => l.map((x) => (x.id === a.id ? { ...x, pinned: !x.pinned } : x)));
   }
 
   async function del(a) {
     if (!(await confirmAsync(`"${a.title}" ይጥፋ?`, 'አጥፋ'))) return;
-    const { error } = await supabase.from('announcements').delete().eq('id', a.id);
+    const { error } = await api.from('announcements').delete().eq('id', a.id);
     if (error) return setErr(error.message);
     await removeFiles(MEDIA_BUCKET, [a.image_path]);
     setList((l) => l.filter((x) => x.id !== a.id));

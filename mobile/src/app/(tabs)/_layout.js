@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
-import { isStaffRole } from '../../lib/supabase';
+import { isStaffRole } from '../../lib/api';
 import { C } from '../../lib/theme';
 import Splash from '../../components/Splash';
 import { registerForPush, useNotificationTaps } from '../../lib/push';

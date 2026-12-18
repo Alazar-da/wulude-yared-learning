@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadCache, saveCache } from '../lib/offlineCache';
 import { formatEthiopianDate } from '../lib/ethiopianDate';
@@ -23,8 +23,8 @@ export default function NotificationsScreen() {
     if (!online || !member?.id) return;
     try {
       const [n, r] = await Promise.all([
-        supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('notification_reads').select('notification_id').eq('member_id', member.id).limit(500),
+        api.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
+        api.from('notification_reads').select('notification_id').eq('member_id', member.id).limit(500),
       ]);
       if (n.data) {
         setList(n.data);
@@ -49,14 +49,14 @@ export default function NotificationsScreen() {
     const next = new Set(read).add(n.id);
     setRead(next);
     saveCache('notification_reads', [...next]);
-    await supabase.from('notification_reads').upsert({ notification_id: n.id, member_id: member.id }, { ignoreDuplicates: true });
+    await api.from('notification_reads').upsert({ notification_id: n.id, member_id: member.id }, { ignoreDuplicates: true });
   }
 
   async function markAll() {
     const all = new Set([...read, ...list.map((n) => n.id)]);
     setRead(all);
     saveCache('notification_reads', [...all]);
-    await supabase.rpc('mark_all_notifications_read');
+    await api.rpc('mark_all_notifications_read');
   }
 
   const unread = list.filter((n) => !read.has(n.id)).length;

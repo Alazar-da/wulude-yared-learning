@@ -1,11 +1,11 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createClient } from '../lib/supabase/client';
+import { createClient } from '../lib/api/client';
 import { formatEthiopianDate } from '../lib/ethiopianDate';
 import MediaView from './MediaView';
 
 function PosterSlide({ post }) {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const [imgUrl, setImgUrl] = useState('');
 
   useEffect(() => {
@@ -15,7 +15,7 @@ function PosterSlide({ post }) {
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
     (async () => {
       try {
-        const { data } = await supabase.storage.from('media').createSignedUrl(targetPath, 3600);
+        const { data } = await api.storage.from('media').createSignedUrl(targetPath, 3600);
         if (data?.signedUrl && active) setImgUrl(data.signedUrl);
       } catch {
         // ignore
@@ -24,7 +24,7 @@ function PosterSlide({ post }) {
     return () => {
       active = false;
     };
-  }, [post.cover_path, post.file_path, supabase]);
+  }, [post.cover_path, post.file_path, api]);
 
   return (
     <div className="w-full shrink-0 snap-center relative rounded-2xl overflow-hidden bg-[#0F2042] border-2 border-[#D4AF37]/70 shadow-md h-44 flex items-end">
@@ -52,7 +52,7 @@ function PosterSlide({ post }) {
 }
 
 export default function PostFeed({ posts = [], isStaff = false, onDeleted }) {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const [filter, setFilter] = useState('all');
   const [slideIdx, setSlideIdx] = useState(0);
   const carouselRef = useRef(null);
@@ -88,7 +88,7 @@ export default function PostFeed({ posts = [], isStaff = false, onDeleted }) {
 
   async function handleDelete(postId) {
     if (!confirm('ይህን ፖስት ማጥፋት ይፈልጋሉ?')) return;
-    const { error } = await supabase.from('posts').delete().eq('id', postId);
+    const { error } = await api.from('posts').delete().eq('id', postId);
     if (!error && onDeleted) onDeleted(postId);
   }
 

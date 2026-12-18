@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createClient } from '../lib/supabase/client';
+import { createClient } from '../lib/api/client';
 
 const AUDIO_CACHE = 'wy-offline-audio-v1';
 
@@ -26,7 +26,7 @@ export default function MediaView({
   title = '',
   allowDownload = false,
 }) {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const audioRef = useRef(null);
 
   const [url, setUrl] = useState('');
@@ -65,7 +65,7 @@ export default function MediaView({
       // 2. ኦንላይን ከሆነ Signed URL እናመጣለን
       if (typeof window !== 'undefined' && window.navigator.onLine) {
         try {
-          const { data } = await supabase.storage.from('media').createSignedUrl(path, 3600);
+          const { data } = await api.storage.from('media').createSignedUrl(path, 3600);
           if (data?.signedUrl && active) {
             setUrl((prev) => prev || data.signedUrl);
           }
@@ -78,7 +78,7 @@ export default function MediaView({
     return () => {
       active = false;
     };
-  }, [path, isAudio, supabase]);
+  }, [path, isAudio, api]);
 
   useEffect(() => {
     let active = true;
@@ -86,7 +86,7 @@ export default function MediaView({
       if (!coverPath) return;
       if (typeof window !== 'undefined' && !window.navigator.onLine) return;
       try {
-        const { data } = await supabase.storage.from('media').createSignedUrl(coverPath, 3600);
+        const { data } = await api.storage.from('media').createSignedUrl(coverPath, 3600);
         if (data?.signedUrl && active) setCoverUrl(data.signedUrl);
       } catch {
         // ignore
@@ -95,7 +95,7 @@ export default function MediaView({
     return () => {
       active = false;
     };
-  }, [coverPath, supabase]);
+  }, [coverPath, api]);
 
   async function handleSaveOffline() {
     if (!url || !path || savingOffline) return;

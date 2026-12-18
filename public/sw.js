@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wulude-yared-v3';
+const CACHE_NAME = 'wulude-yared-v4';
 const CORE_ASSETS = [
   '/',
   '/logo.jpeg',
@@ -32,7 +32,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  if (url.hostname.includes('supabase.co')) {
+  // never cache the API (signed-in data) or file links from R2
+  if (url.pathname.startsWith('/api/') || url.hostname.endsWith('r2.cloudflarestorage.com')) {
     return;
   }
 

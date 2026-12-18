@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import PageHeader from '../../components/PageHeader';
 import BottomNav from '../../components/BottomNav';
 
 export default function AdminHubPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [stats, setStats] = useState({ pending: 0, total: 0, posts: 0, quizzes: 0 });
@@ -15,12 +15,12 @@ export default function AdminHubPage() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         router.replace('/login');
         return;
       }
-      const { data: me } = await supabase
+      const { data: me } = await api
         .from('members')
         .select('role')
         .eq('id', user.id)
@@ -33,10 +33,10 @@ export default function AdminHubPage() {
       setRole(me.role);
 
       const [pendRes, totRes, postRes, quizRes] = await Promise.all([
-        supabase.from('members').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-        supabase.from('members').select('id', { count: 'exact', head: true }),
-        supabase.from('posts').select('id', { count: 'exact', head: true }),
-        supabase.from('quizzes').select('id', { count: 'exact', head: true }),
+        api.from('members').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        api.from('members').select('id', { count: 'exact', head: true }),
+        api.from('posts').select('id', { count: 'exact', head: true }),
+        api.from('quizzes').select('id', { count: 'exact', head: true }),
       ]);
 
       setStats({
@@ -46,7 +46,7 @@ export default function AdminHubPage() {
         quizzes: quizRes.count || 0,
       });
     })();
-  }, [supabase, router]);
+  }, [api, router]);
 
   const cards = [
     {

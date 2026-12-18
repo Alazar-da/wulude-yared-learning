@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { supabase, signedUrl, isStaffRole, ZEMA_BUCKET } from '../../lib/supabase';
+import { api, signedUrl, isStaffRole, ZEMA_BUCKET } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { loadCache } from '../../lib/offlineCache';
 import { isImagePath } from '../../lib/files';
@@ -62,7 +62,7 @@ export default function ZemaDetail() {
       setLoading(false);
       return;
     }
-    supabase
+    api
       .from('zema')
       .select('*')
       .eq('id', zid)

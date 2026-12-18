@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { supabase, signedUrl, isAdminRole } from '../../lib/supabase';
+import { api, signedUrl, isAdminRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
@@ -44,7 +44,7 @@ function MembersList() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase.from('members').select('*').order('created_at', { ascending: false });
+    const { data, error } = await api.from('members').select('*').order('created_at', { ascending: false });
     if (error) setErr(error.message);
     if (data) setMembers(data);
     setLoading(false);
@@ -67,7 +67,7 @@ function MembersList() {
     setErr('');
     setMsg('');
     if (!(await confirmAsync(`"${m.full_name}" ከአባላት ዝርዝር ሙሉ በሙሉ ይጥፋ? የመገኘት መዝገቡና የፈተና ውጤቱም አብሮ ይጠፋል። ይህ ሊመለስ አይችልም።`, 'አጥፋ'))) return;
-    const { error } = await supabase.from('members').delete().eq('id', m.id);
+    const { error } = await api.from('members').delete().eq('id', m.id);
     if (error) return setErr(error.message || 'ማጥፋት አልተቻለም።');
     setMembers((prev) => prev.filter((x) => x.id !== m.id));
     setMsg('አባሉ ተሰርዟል።');
@@ -77,7 +77,7 @@ function MembersList() {
     setErr('');
     setMsg('');
     if (patch.status === 'rejected' && !(await confirmAsync('ይህን አባል ውድቅ ለማድረግ (ለጊዜው ለማገድ) እርግጠኛ ነዎት?', 'አዎ'))) return;
-    const { error } = await supabase.from('members').update(patch).eq('id', id);
+    const { error } = await api.from('members').update(patch).eq('id', id);
     if (error) return setErr(error.message || 'ማዘመን አልተቻለም (main_admin ፈቃድ ሊያስፈልግ ይችላል)።');
     setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, ...patch } : m)));
     setMsg('የአባሉ ሁኔታ ተዘምኗል!');

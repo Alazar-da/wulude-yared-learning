@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import PageHeader from '../../components/PageHeader';
 import BottomNav from '../../components/BottomNav';
 
 export default function QuizzesPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
 
   const [me, setMe] = useState(() => loadCache('home_member', null));
   const [quizzes, setQuizzes] = useState(() => loadCache('quizzes_list', []));
@@ -23,10 +23,10 @@ export default function QuizzesPage() {
   useEffect(() => {
     (async () => {
       if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) return;
 
-      const { data: m } = await supabase
+      const { data: m } = await api
         .from('members')
         .select('*')
         .eq('id', user.id)
@@ -38,8 +38,8 @@ export default function QuizzesPage() {
 
       if (m?.status === 'approved' || ['admin', 'main_admin', 'staff', 'teacher'].includes(m?.role)) {
         const [qRes, aRes] = await Promise.all([
-          supabase.from('quizzes').select('*').order('created_at', { ascending: false }),
-          supabase
+          api.from('quizzes').select('*').order('created_at', { ascending: false }),
+          api
             .from('quiz_attempts')
             .select('*')
             .eq('member_id', user.id)
@@ -56,7 +56,7 @@ export default function QuizzesPage() {
         }
       }
     })();
-  }, [supabase]);
+  }, [api]);
 
   async function openQuiz(qz) {
     setSelectedQuiz(qz);
@@ -70,7 +70,7 @@ export default function QuizzesPage() {
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
     setLoadingQs(true);
     // ጥያቄዎች ያለ መልስ ከሰርቨሩ ይመጣሉ
-    const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: String(qz.id) });
+    const { data, error } = await api.rpc('get_quiz_questions', { p_quiz_id: String(qz.id) });
     if (!error && Array.isArray(data)) {
       setQuestions(data);
       saveCache(cacheKey, data);
@@ -88,7 +88,7 @@ export default function QuizzesPage() {
     }
     setSubmitting(true);
     // ውጤቱ በሰርቨር ይሰላል
-    const { data, error } = await supabase.rpc('submit_quiz', {
+    const { data, error } = await api.rpc('submit_quiz', {
       p_quiz_id: String(selectedQuiz.id),
       p_answers: answers,
     });

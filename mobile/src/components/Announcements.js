@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { supabase, signedUrl } from '../lib/supabase';
+import { api, signedUrl } from '../lib/api';
 import { saveCache } from '../lib/offlineCache';
 import { formatEthiopianDate } from '../lib/ethiopianDate';
 import { C } from '../lib/theme';
@@ -19,7 +19,7 @@ export function sortAnnouncements(list) {
 }
 
 export async function fetchAnnouncements() {
-  const { data, error } = await supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(60);
+  const { data, error } = await api.from('announcements').select('*').order('created_at', { ascending: false }).limit(60);
   if (error || !data) return null;
   const now = Date.now();
   const list = sortAnnouncements(data.filter((a) => !a.expires_at || new Date(a.expires_at).getTime() > now));

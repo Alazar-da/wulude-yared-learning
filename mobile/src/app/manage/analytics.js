@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
 import { Card, H, Loading, PageHeader, Screen } from '../../components/ui';
@@ -71,13 +71,13 @@ function Analytics() {
     (async () => {
       try {
         const [mRes, pRes, qRes, aRes, qaRes, cRes, vRes] = await Promise.all([
-          supabase.from('members').select('*').order('created_at', { ascending: false }),
-          supabase.from('posts').select('id', { count: 'exact', head: true }),
-          supabase.from('quizzes').select('id, title'),
-          supabase.from('quiz_attempts').select('*').order('created_at', { ascending: false }).limit(30),
-          supabase.from('questions').select('id', { count: 'exact', head: true }),
-          supabase.from('chat_messages').select('id', { count: 'exact', head: true }),
-          supabase.from('post_views').select('post_id', { count: 'exact', head: true }),
+          api.from('members').select('*').order('created_at', { ascending: false }),
+          api.from('posts').select('id', { count: 'exact', head: true }),
+          api.from('quizzes').select('id, title'),
+          api.from('quiz_attempts').select('*').order('created_at', { ascending: false }).limit(30),
+          api.from('questions').select('id', { count: 'exact', head: true }),
+          api.from('chat_messages').select('id', { count: 'exact', head: true }),
+          api.from('post_views').select('post_id', { count: 'exact', head: true }),
         ]);
         setMembers(mRes.data || []);
         setAttempts(aRes.data || []);

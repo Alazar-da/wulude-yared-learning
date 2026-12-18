@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import PageHeader from '../../components/PageHeader';
@@ -8,7 +8,7 @@ import MediaView from '../../components/MediaView';
 import BottomNav from '../../components/BottomNav';
 
 export default function QuestionsPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
 
   const [me, setMe] = useState(() => loadCache('home_member', null));
   const [questions, setQuestions] = useState(() => loadCache('qa_questions', []));
@@ -23,7 +23,7 @@ export default function QuestionsPage() {
 
   async function loadQuestions() {
     if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('questions')
       .select('*')
       .order('created_at', { ascending: false });
@@ -36,9 +36,9 @@ export default function QuestionsPage() {
   useEffect(() => {
     (async () => {
       if (typeof window !== 'undefined' && !window.navigator.onLine) return;
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (user) {
-        const { data: m } = await supabase
+        const { data: m } = await api
           .from('members')
           .select('*')
           .eq('id', user.id)
@@ -50,7 +50,7 @@ export default function QuestionsPage() {
       }
       await loadQuestions();
     })();
-  }, [supabase]);
+  }, [api]);
 
   async function handleAsk(e) {
     e.preventDefault();
@@ -64,13 +64,13 @@ export default function QuestionsPage() {
       if (file) {
         const ext = file.name.split('.').pop() || 'bin';
         filePath = `questions/${me.id}/${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage
+        const { error: upErr } = await api.storage
           .from('media')
           .upload(filePath, file);
         if (upErr) throw upErr;
       }
 
-      const { error: insErr } = await supabase.from('questions').insert({
+      const { error: insErr } = await api.from('questions').insert({
         asker_id: me.id,
         body: body.trim(),
         file_path: filePath,
@@ -91,7 +91,7 @@ export default function QuestionsPage() {
 
   async function handleAnswer(qId) {
     if (!answerText.trim() || !me?.id) return;
-    const { error } = await supabase
+    const { error } = await api
       .from('questions')
       .update({
         answer: answerText.trim(),

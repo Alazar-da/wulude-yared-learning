@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase, isStaffRole } from '../lib/supabase';
+import { api, isStaffRole } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadCache, saveCache } from '../lib/offlineCache';
 import { ATTENDANCE, kindOf, whenText, isUpcoming, checkinOpen, rate, checkinError } from '../lib/gatherings';
@@ -20,7 +20,7 @@ function GatheringCard({ g, myStatus, onCheckedIn, canCheckIn }) {
   async function checkIn() {
     setErr('');
     setBusy(true);
-    const { data, error } = await supabase.rpc('check_in', { p_gathering_id: g.id, p_code: code.trim() || null });
+    const { data, error } = await api.rpc('check_in', { p_gathering_id: g.id, p_code: code.trim() || null });
     setBusy(false);
     if (error) return setErr(checkinError(error));
     onCheckedIn(g.id, data);
@@ -64,8 +64,8 @@ export default function GatheringsScreen() {
     if (!online || !member?.id) return;
     try {
       const [g, a] = await Promise.all([
-        supabase.from('gatherings').select('*').order('starts_at', { ascending: false }).limit(200),
-        supabase.from('attendance').select('gathering_id, status').eq('member_id', member.id),
+        api.from('gatherings').select('*').order('starts_at', { ascending: false }).limit(200),
+        api.from('attendance').select('gathering_id, status').eq('member_id', member.id),
       ]);
       if (g.data) {
         setList(g.data);

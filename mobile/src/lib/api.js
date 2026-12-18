@@ -1,5 +1,5 @@
-import { AppState, Platform } from 'react-native';
-import { createClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
+import { createApiClient } from './apiClient';
 
 // በስልክ ላይ localStorage የለም፤ expo-sqlite ቀጥታ (sync) የሚሠራ localStorage ይሰጠናል።
 // ብራውዘር (web) ላይ የራሱ localStorage ስላለው አያስፈልግም።
@@ -7,29 +7,18 @@ if (Platform.OS !== 'web') {
   require('expo-sqlite/localStorage/install');
 }
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// የድረ-ገጹ አድራሻ (API የሚገኘው እዚያ /api ስር ነው)፣ ለምሳሌ https://wulude-yared.vercel.app
+const url = process.env.EXPO_PUBLIC_API_URL;
 
-export const isSupabaseConfigured = Boolean(url && key);
+export const isApiConfigured = Boolean(url);
 
-export const supabase = createClient(url || 'https://example.supabase.co', key || 'missing-key', {
-  auth: {
-    storage: globalThis.localStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-  },
+export const api = createApiClient({
+  url: url || 'https://example.invalid',
+  storage: globalThis.localStorage,
+  detectSessionInUrl: false,
 });
 
-// አፑ ፊት ለፊት ሲሆን ብቻ ቶክኑን ያድሳል
-if (Platform.OS !== 'web') {
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') supabase.auth.startAutoRefresh();
-    else supabase.auth.stopAutoRefresh();
-  });
-}
-
-// ለእያንዳንዱ ዓይነት ፋይል የራሱ bucket (features_2026_12.sql ይፈጥራቸዋል)
+// ለእያንዳንዱ ዓይነት ፋይል የራሱ ማኅደር (bucket)
 export const MEDIA_BUCKET = 'media'; // ፖስተሮች፣ ማስታወቂያ ምስሎች፣ ቻት፣ ፕሮፋይል
 export const ZEMA_BUCKET = 'zema'; // የዜማ ድምፅ እና የምልክት ምስል/PDF
 export const LIBRARY_BUCKET = 'library'; // መጻሕፍት፣ ድምፆች፣ ሰነዶች
@@ -37,7 +26,7 @@ export const LIBRARY_BUCKET = 'library'; // መጻሕፍት፣ ድምፆች፣ �
 export async function signedUrl(path, seconds = 3600, bucket = MEDIA_BUCKET) {
   if (!path) return '';
   try {
-    const { data } = await supabase.storage.from(bucket).createSignedUrl(path, seconds);
+    const { data } = await api.storage.from(bucket).createSignedUrl(path, seconds);
     return data?.signedUrl || '';
   } catch {
     return '';

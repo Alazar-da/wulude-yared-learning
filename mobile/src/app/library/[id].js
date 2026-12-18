@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
-import { supabase, signedUrl, LIBRARY_BUCKET } from '../../lib/supabase';
+import { api, signedUrl, LIBRARY_BUCKET } from '../../lib/api';
 import { loadCache } from '../../lib/offlineCache';
 import { formatBytes } from '../../lib/files';
 import { kindInfo, openDocument, shareFile, downloadForOffline, getDownloaded, removeDownloaded } from '../../lib/library';
@@ -29,7 +29,7 @@ export default function LibraryItemScreen() {
       setLoading(false);
       return;
     }
-    supabase
+    api
       .from('library_items')
       .select('*')
       .eq('id', iid)

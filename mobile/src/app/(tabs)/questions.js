@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { supabase, isStaffRole } from '../../lib/supabase';
+import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
@@ -28,7 +28,7 @@ export default function QuestionsScreen() {
 
   const load = useCallback(async () => {
     if (!online) return;
-    const { data, error } = await supabase.from('questions').select('*').order('created_at', { ascending: false });
+    const { data, error } = await api.from('questions').select('*').order('created_at', { ascending: false });
     if (!error && data) {
       setQuestions(data);
       saveCache('qa_questions', data);
@@ -57,7 +57,7 @@ export default function QuestionsScreen() {
         filePath = `questions/${me.id}/${Date.now()}.${isImg ? 'jpg' : fileExt(file.name)}`;
         await uploadUri(uri, filePath, isImg ? 'image/jpeg' : file.mimeType);
       }
-      const { error } = await supabase.from('questions').insert({
+      const { error } = await api.from('questions').insert({
         asker_id: me.id,
         body: body.trim(),
         file_path: filePath,
@@ -77,7 +77,7 @@ export default function QuestionsScreen() {
 
   async function handleAnswer(id) {
     if (!answerText.trim() || !me?.id) return;
-    const { error } = await supabase
+    const { error } = await api
       .from('questions')
       .update({ answer: answerText.trim(), answered_by: me.id, approved: true })
       .eq('id', id);

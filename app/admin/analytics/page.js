@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../../lib/supabase/client';
+import { createClient } from '../../../lib/api/client';
 import { formatEthiopianDate } from '../../../lib/ethiopianDate';
 import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
@@ -17,7 +17,7 @@ function countBy(items, getKey) {
 }
 
 export default function AdminAnalyticsPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
@@ -35,12 +35,12 @@ export default function AdminAnalyticsPage() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         router.replace('/login');
         return;
       }
-      const { data: me } = await supabase
+      const { data: me } = await api
         .from('members')
         .select('role')
         .eq('id', user.id)
@@ -52,13 +52,13 @@ export default function AdminAnalyticsPage() {
       }
 
       const [mRes, pRes, qRes, aRes, qaRes, cRes, vRes] = await Promise.all([
-        supabase.from('members').select('*').order('created_at', { ascending: false }),
-        supabase.from('posts').select('id', { count: 'exact', head: true }),
-        supabase.from('quizzes').select('id, title'),
-        supabase.from('quiz_attempts').select('*').order('created_at', { ascending: false }).limit(30),
-        supabase.from('questions').select('id', { count: 'exact', head: true }),
-        supabase.from('chat_messages').select('id', { count: 'exact', head: true }),
-        supabase.from('post_views').select('post_id', { count: 'exact', head: true }),
+        api.from('members').select('*').order('created_at', { ascending: false }),
+        api.from('posts').select('id', { count: 'exact', head: true }),
+        api.from('quizzes').select('id, title'),
+        api.from('quiz_attempts').select('*').order('created_at', { ascending: false }).limit(30),
+        api.from('questions').select('id', { count: 'exact', head: true }),
+        api.from('chat_messages').select('id', { count: 'exact', head: true }),
+        api.from('post_views').select('post_id', { count: 'exact', head: true }),
       ]);
 
       if (mRes.data) setMembers(mRes.data);
@@ -79,7 +79,7 @@ export default function AdminAnalyticsPage() {
       });
       setLoading(false);
     })();
-  }, [supabase, router]);
+  }, [api, router]);
 
   const memberById = useMemo(() => {
     const map = {};

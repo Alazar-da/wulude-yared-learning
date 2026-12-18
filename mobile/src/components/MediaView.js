@@ -5,7 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { signedUrl, MEDIA_BUCKET } from '../lib/supabase';
+import { signedUrl, MEDIA_BUCKET } from '../lib/api';
 import { getOfflineUri, saveOffline, isAudioPath, isImagePath, fileExt } from '../lib/files';
 import { C } from '../lib/theme';
 import { useNetwork } from './OfflineBanner';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Link, Redirect, useRouter } from 'expo-router';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { api, isApiConfigured } from '../lib/api';
 import { signInWithGoogle, redirectUrl } from '../lib/authLinks';
 import { useAuth } from '../lib/auth';
 import { C } from '../lib/theme';
@@ -27,11 +27,11 @@ export default function LoginScreen() {
   }
 
   async function routeAfterLogin(userId) {
-    const { data: m } = await supabase.from('members').select('status').eq('id', userId).maybeSingle();
+    const { data: m } = await api.from('members').select('status').eq('id', userId).maybeSingle();
     if (!m) return router.replace('/register');
     if (m.status === 'pending') return router.replace('/pending');
     if (m.status === 'rejected') {
-      await supabase.auth.signOut();
+      await api.auth.signOut();
       setError('የአባልነት ጥያቄዎ ውድቅ ተደርጓል። እባክዎ አስተዳዳሪን ያነጋግሩ።');
       setLoading(false);
       return;
@@ -63,7 +63,7 @@ export default function LoginScreen() {
     setLoading(true);
 
     if (mode === 'forgot') {
-      const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error: e } = await api.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: redirectUrl('reset-password'),
       });
       if (e) setError(e.message || 'የማስተካከያ ሊንክ መላክ አልተቻለም።');
@@ -79,7 +79,7 @@ export default function LoginScreen() {
     }
 
     if (mode === 'signup') {
-      const { data, error: e } = await supabase.auth.signUp({
+      const { data, error: e } = await api.auth.signUp({
         email: email.trim(),
         password,
         options: { emailRedirectTo: redirectUrl('auth/callback') },
@@ -98,7 +98,7 @@ export default function LoginScreen() {
       return;
     }
 
-    const { data, error: e } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error: e } = await api.auth.signInWithPassword({ email: email.trim(), password });
     if (e) {
       setError('ኢሜይል ወይም የይለፍ ቃል ትክክል አይደለም። (ከረሱት ከታች "የይለፍ ቃል ረሳሁ?" የሚለውን ይጫኑ)');
       setLoading(false);
@@ -118,8 +118,8 @@ export default function LoginScreen() {
           </View>
 
           <View style={{ padding: 20, gap: 16 }}>
-            {!isSupabaseConfigured && (
-              <Notice err="EXPO_PUBLIC_SUPABASE_URL እና EXPO_PUBLIC_SUPABASE_ANON_KEY በ mobile/.env ውስጥ አልተሞሉም።" />
+            {!isApiConfigured && (
+              <Notice err="EXPO_PUBLIC_API_URL (የድረ-ገጹ አድራሻ) በ mobile/.env ውስጥ አልተሞላም።" />
             )}
 
             <View style={{ flexDirection: 'row', backgroundColor: C.slate100, padding: 4, borderRadius: 12 }}>

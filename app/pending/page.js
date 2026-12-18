@@ -1,17 +1,17 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 
 export default function PendingPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
   const [status, setStatus] = useState('pending');
 
   async function check() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await api.auth.getUser();
     if (!user) return router.replace('/login');
-    const { data: m } = await supabase.from('members').select('status').eq('id', user.id).maybeSingle();
+    const { data: m } = await api.from('members').select('status').eq('id', user.id).maybeSingle();
     if (!m) return router.replace('/register');
     if (m.status === 'approved') return router.replace('/');
     setStatus(m.status);
@@ -20,7 +20,7 @@ export default function PendingPage() {
   useEffect(() => { check(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function logout() {
-    await supabase.auth.signOut();
+    await api.auth.signOut();
     router.replace('/login');
   }
 

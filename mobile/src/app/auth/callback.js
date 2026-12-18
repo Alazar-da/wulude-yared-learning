@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { createSessionFromUrl } from '../../lib/authLinks';
 import { useAuth } from '../../lib/auth';
 import { C } from '../../lib/theme';
@@ -20,9 +20,9 @@ export default function AuthCallback() {
     (async () => {
       try {
         const { session } = await createSessionFromUrl(url);
-        const s = session || (await supabase.auth.getSession()).data.session;
+        const s = session || (await api.auth.getSession()).data.session;
         if (!s) throw new Error('no session');
-        const { data: m } = await supabase.from('members').select('id').eq('id', s.user.id).maybeSingle();
+        const { data: m } = await api.from('members').select('id').eq('id', s.user.id).maybeSingle();
         if (!m) return router.replace('/register');
         await refreshMember();
         router.replace('/');

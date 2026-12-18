@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { GATHERING_KINDS, kindOf, whenText, isUpcoming } from '../../lib/gatherings';
 import { C } from '../../lib/theme';
@@ -42,8 +42,8 @@ function GatheringsManager() {
 
   const load = useCallback(async () => {
     const [g, a] = await Promise.all([
-      supabase.from('gatherings').select('*').order('starts_at', { ascending: false }).limit(300),
-      supabase.from('attendance').select('gathering_id, status'),
+      api.from('gatherings').select('*').order('starts_at', { ascending: false }).limit(300),
+      api.from('attendance').select('gathering_id, status'),
     ]);
     if (g.error) setErr(g.error.message);
     if (g.data) setList(g.data);
@@ -87,7 +87,7 @@ function GatheringsManager() {
     if (g.ends_at) setEnd(ethPartsFromDate(g.ends_at));
     setSelfCheckin(g.self_checkin);
     setNotify(false);
-    const { data } = await supabase.from('gathering_codes').select('code').eq('gathering_id', g.id).maybeSingle();
+    const { data } = await api.from('gathering_codes').select('code').eq('gathering_id', g.id).maybeSingle();
     setCode(data?.code || '');
     setMsg('');
     setErr('');
@@ -115,19 +115,19 @@ function GatheringsManager() {
       };
       let saved;
       if (editingId) {
-        const { data, error } = await supabase.from('gatherings').update(row).eq('id', editingId).select('*').single();
+        const { data, error } = await api.from('gatherings').update(row).eq('id', editingId).select('*').single();
         if (error) throw error;
         saved = data;
       } else {
-        const { data, error } = await supabase.from('gatherings').insert({ ...row, created_by: member.id }).select('*').single();
+        const { data, error } = await api.from('gatherings').insert({ ...row, created_by: member.id }).select('*').single();
         if (error) throw error;
         saved = data;
       }
       if (selfCheckin && code.trim()) {
-        const { error } = await supabase.from('gathering_codes').upsert({ gathering_id: saved.id, code: code.trim().toUpperCase() });
+        const { error } = await api.from('gathering_codes').upsert({ gathering_id: saved.id, code: code.trim().toUpperCase() });
         if (error) throw error;
       } else {
-        await supabase.from('gathering_codes').delete().eq('gathering_id', saved.id);
+        await api.from('gathering_codes').delete().eq('gathering_id', saved.id);
       }
       if (notify) {
         await sendNotification({
@@ -151,7 +151,7 @@ function GatheringsManager() {
 
   async function del(g) {
     if (!(await confirmAsync(`"${g.title}" ይጥፋ? የመገኘት መዝገቡም አብሮ ይጠፋል።`, 'አጥፋ'))) return;
-    const { error } = await supabase.from('gatherings').delete().eq('id', g.id);
+    const { error } = await api.from('gatherings').delete().eq('id', g.id);
     if (error) return setErr(error.message);
     if (editingId === g.id) reset();
     setList((l) => l.filter((x) => x.id !== g.id));

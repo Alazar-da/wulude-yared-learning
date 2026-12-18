@@ -3,7 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Sharing from 'expo-sharing';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { Directory, File, Paths } from 'expo-file-system';
-import { signedUrl } from './supabase';
+import { signedUrl } from './api';
 import { fileExt, mimeFor } from './files';
 
 // ---------- የዜማ ቤት ምድቦች ----------

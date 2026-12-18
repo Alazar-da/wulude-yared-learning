@@ -2,11 +2,11 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import PasswordInput from '../../components/PasswordInput';
 
 export default function LoginPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
   const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'forgot'
   const [email, setEmail] = useState('');
@@ -22,7 +22,7 @@ export default function LoginPage() {
       return;
     }
     setLoading(true);
-    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+    const { error: oauthError } = await api.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
@@ -41,7 +41,7 @@ export default function LoginPage() {
     setLoading(true);
 
     if (mode === 'forgot') {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error: resetError } = await api.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (resetError) {
@@ -54,7 +54,7 @@ export default function LoginPage() {
     }
 
     if (mode === 'signup') {
-      const { data, error: signUpError } = await supabase.auth.signUp({
+      const { data, error: signUpError } = await api.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -75,7 +75,7 @@ export default function LoginPage() {
       return;
     }
 
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
+    const { data, error: authError } = await api.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -85,7 +85,7 @@ export default function LoginPage() {
       return;
     }
 
-    const { data: member } = await supabase
+    const { data: member } = await api
       .from('members')
       .select('status')
       .eq('id', data.user.id)

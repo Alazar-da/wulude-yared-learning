@@ -1,11 +1,10 @@
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { supabase } from './supabase';
+import { api } from './api';
 
 WebBrowser.maybeCompleteAuthSession();
 
-// wuludeyared://auth/callback ወዘተ (Supabase Dashboard → Auth → URL Configuration ላይ
-// "wuludeyared://**" መጨመር አለበት)
+// wuludeyared://auth/callback ወዘተ (ሰርቨሩ ወደዚህ ብቻ ቶከን እንዲልክ AUTH_REDIRECTS ይፈቅዳል)
 export const redirectUrl = (path = 'auth/callback') => Linking.createURL(path);
 
 export function parseAuthParams(url) {
@@ -28,12 +27,12 @@ export async function createSessionFromUrl(url) {
   const p = parseAuthParams(url);
   if (p.error_description || p.error) throw new Error(p.error_description || p.error);
   if (p.code) {
-    const { data, error } = await supabase.auth.exchangeCodeForSession(p.code);
+    const { data, error } = await api.auth.exchangeCodeForSession(p.code);
     if (error) throw error;
     return { session: data.session, type: p.type };
   }
   if (p.access_token) {
-    const { data, error } = await supabase.auth.setSession({
+    const { data, error } = await api.auth.setSession({
       access_token: p.access_token,
       refresh_token: p.refresh_token,
     });
@@ -45,7 +44,7 @@ export async function createSessionFromUrl(url) {
 
 export async function signInWithGoogle() {
   const redirectTo = redirectUrl('auth/callback');
-  const { data, error } = await supabase.auth.signInWithOAuth({
+  const { data, error } = await api.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo, skipBrowserRedirect: true },
   });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { supabase, signedUrl } from '../lib/supabase';
+import { api, signedUrl } from '../lib/api';
 import { formatEthiopianDate } from '../lib/ethiopianDate';
 import { C } from '../lib/theme';
 import MediaView from './MediaView';
@@ -72,7 +72,7 @@ export default function PostFeed({ posts = [], isStaff = false, onDeleted }) {
 
   async function handleDelete(id) {
     if (!(await confirmAsync('ይህን ፖስት ማጥፋት ይፈልጋሉ?', 'አጥፋ'))) return;
-    const { error } = await supabase.from('posts').delete().eq('id', id);
+    const { error } = await api.from('posts').delete().eq('id', id);
     if (!error && onDeleted) onDeleted(id);
   }
 

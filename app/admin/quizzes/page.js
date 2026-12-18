@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../../lib/supabase/client';
+import { createClient } from '../../../lib/api/client';
 import { formatEthiopianDate } from '../../../lib/ethiopianDate';
 import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
@@ -16,7 +16,7 @@ const EMPTY_Q = () => ({
 });
 
 export default function AdminQuizzesPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [userId, setUserId] = useState(null);
@@ -28,7 +28,7 @@ export default function AdminQuizzesPage() {
   const [err, setErr] = useState('');
 
   async function loadQuizzes() {
-    const { data } = await supabase
+    const { data } = await api
       .from('quizzes')
       .select('id, title, created_at')
       .order('created_at', { ascending: false });
@@ -37,12 +37,12 @@ export default function AdminQuizzesPage() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         router.replace('/login');
         return;
       }
-      const { data: m } = await supabase
+      const { data: m } = await api
         .from('members')
         .select('id, role')
         .eq('id', user.id)
@@ -54,7 +54,7 @@ export default function AdminQuizzesPage() {
       setUserId(user.id);
       await loadQuizzes();
     })();
-  }, [supabase, router]);
+  }, [api, router]);
 
   function updateQ(idx, patch) {
     setQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, ...patch } : q)));
@@ -100,7 +100,7 @@ export default function AdminQuizzesPage() {
 
     setSaving(true);
     try {
-      const { data: quiz, error: qErr } = await supabase
+      const { data: quiz, error: qErr } = await api
         .from('quizzes')
         .insert({
           title: title.trim(),
@@ -156,7 +156,7 @@ export default function AdminQuizzesPage() {
         };
       });
 
-      const { error: qqErr } = await supabase.from('quiz_questions').insert(rows);
+      const { error: qqErr } = await api.from('quiz_questions').insert(rows);
       if (qqErr) throw qqErr;
 
       setTitle('');
@@ -172,8 +172,8 @@ export default function AdminQuizzesPage() {
 
   async function deleteQuiz(id) {
     if (!confirm('ይህን ፈተና ማጥፋት ይፈልጋሉ?')) return;
-    await supabase.from('quiz_questions').delete().eq('quiz_id', id);
-    await supabase.from('quizzes').delete().eq('id', id);
+    await api.from('quiz_questions').delete().eq('quiz_id', id);
+    await api.from('quizzes').delete().eq('id', id);
     setQuizzes((prev) => prev.filter((q) => q.id !== id));
   }
 

@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAudioRecorder, useAudioRecorderState, RecordingPresets, AudioModule, setAudioModeAsync } from 'expo-audio';
-import { supabase, signedUrl, isStaffRole } from '../../lib/supabase';
+import { api, signedUrl, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
@@ -66,7 +66,7 @@ export default function ChatScreen() {
   const fetchMessages = useCallback(async () => {
     try {
       // የመጨረሻዎቹ 80 መልዕክቶች (ድሮ የመጀመሪያዎቹ 80 ብቻ ይመጡ ነበር)
-      const { data: msgs, error } = await supabase
+      const { data: msgs, error } = await api
         .from('chat_messages')
         .select(COLS)
         .order('created_at', { ascending: false })
@@ -79,7 +79,7 @@ export default function ChatScreen() {
       setMessages(ordered);
       saveCache('chat_messages', ordered);
 
-      const { data: pubs } = await supabase.from('members_public').select('id, full_name, role');
+      const { data: pubs } = await api.from('members_public').select('id, full_name, role');
       if (pubs) {
         const map = {};
         pubs.forEach((p) => {
@@ -96,12 +96,12 @@ export default function ChatScreen() {
   useEffect(() => {
     if (!online) return;
     fetchMessages();
-    const channel = supabase
+    const channel = api
       .channel('public:chat_messages')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_messages' }, () => fetchMessages())
       .subscribe();
     return () => {
-      supabase.removeChannel(channel);
+      api.removeChannel(channel);
     };
   }, [online, fetchMessages]);
 
@@ -115,7 +115,7 @@ export default function ChatScreen() {
   }
 
   async function insertMessage(fields) {
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('chat_messages')
       .insert({ sender_id: me.id, ...fields })
       .select(COLS)
@@ -210,7 +210,7 @@ export default function ChatScreen() {
 
   async function handleDelete(id) {
     if (!(await confirmAsync('ይህን መልዕክት ማጥፋት ይፈልጋሉ?', 'አጥፋ'))) return;
-    const { error } = await supabase.from('chat_messages').delete().eq('id', id);
+    const { error } = await api.from('chat_messages').delete().eq('id', id);
     if (!error) {
       const next = messages.filter((m) => m.id !== id);
       setMessages(next);

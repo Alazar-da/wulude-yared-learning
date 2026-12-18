@@ -2,11 +2,11 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import PasswordInput from '../../components/PasswordInput';
 
 export default function ResetPasswordPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -29,7 +29,7 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(true);
-    const { error: updateErr } = await supabase.auth.updateUser({ password });
+    const { error: updateErr } = await api.auth.updateUser({ password });
     if (updateErr) {
       setError(updateErr.message || 'የይለፍ ቃሉን መቀየር አልተቻለም። እባክዎ ሊንኩን እንደገና ይጠይቁ።');
       setLoading(false);

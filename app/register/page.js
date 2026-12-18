@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import {
   ETHIOPIAN_MONTHS,
   ethiopianToGregorian,
@@ -30,7 +30,7 @@ const TALENTS = [
 ];
 
 export default function RegisterPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [userId, setUserId] = useState(null);
@@ -65,7 +65,7 @@ export default function RegisterPage() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         router.replace('/login');
         return;
@@ -73,7 +73,7 @@ export default function RegisterPage() {
       setUserId(user.id);
       setEmail(user.email || '');
 
-      const { data: existing } = await supabase
+      const { data: existing } = await api
         .from('members')
         .select('id')
         .eq('id', user.id)
@@ -82,7 +82,7 @@ export default function RegisterPage() {
         router.replace('/');
       }
     })();
-  }, [supabase, router]);
+  }, [api, router]);
 
   const gregBirth = useMemo(() => {
     if (!ethDay || !ethMonth || !ethYear) return null;
@@ -144,7 +144,7 @@ export default function RegisterPage() {
         : '@' + telegram.trim()
       : null;
 
-    const { error: insertErr } = await supabase.from('members').insert({
+    const { error: insertErr } = await api.from('members').insert({
       id: userId,
       email: email.trim() || null,
       full_name: fullName.trim(),

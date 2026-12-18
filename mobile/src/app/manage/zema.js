@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { supabase, ZEMA_BUCKET } from '../../lib/supabase';
+import { api, ZEMA_BUCKET } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { uploadPicked } from '../../lib/files';
 import { ZEMA_CATEGORIES, ZEMA_MODES, SEASONS, labelOf } from '../../lib/library';
@@ -41,7 +41,7 @@ function ZemaManager() {
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('zema').select('*').order('created_at', { ascending: false });
+    const { data } = await api.from('zema').select('*').order('created_at', { ascending: false });
     if (data) setList(data);
     return data || [];
   }, []);
@@ -105,7 +105,7 @@ function ZemaManager() {
       };
       let saved;
       if (editingId) {
-        const { data, error } = await supabase.from('zema').update(row).eq('id', editingId).select('*').single();
+        const { data, error } = await api.from('zema').update(row).eq('id', editingId).select('*').single();
         if (error) throw error;
         saved = data;
         const old = list.find((x) => x.id === editingId);
@@ -115,7 +115,7 @@ function ZemaManager() {
           old?.notation_path !== notationPath && old?.notation_path,
         ]);
       } else {
-        const { data, error } = await supabase.from('zema').insert({ ...row, created_by: member.id }).select('*').single();
+        const { data, error } = await api.from('zema').insert({ ...row, created_by: member.id }).select('*').single();
         if (error) throw error;
         saved = data;
       }
@@ -142,7 +142,7 @@ function ZemaManager() {
 
   async function del(z) {
     if (!(await confirmAsync(`"${z.title}" ይጥፋ? ፋይሎቹም አብረው ይጠፋሉ።`, 'አጥፋ'))) return;
-    const { error } = await supabase.from('zema').delete().eq('id', z.id);
+    const { error } = await api.from('zema').delete().eq('id', z.id);
     if (error) return setErr(error.message);
     await removeFiles(ZEMA_BUCKET, [z.audio_path, z.notation_path]);
     if (editingId === z.id) reset();

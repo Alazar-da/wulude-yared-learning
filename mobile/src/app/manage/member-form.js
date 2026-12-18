@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ETHIOPIAN_MONTHS, ethiopianToGregorian, calculateAgeFromGregorian, toEthiopianDate } from '../../lib/ethiopianDate';
 import { WORK_FIELDS, TALENTS, ABINET_OPTIONS } from '../../lib/options';
@@ -50,7 +50,7 @@ function MemberForm() {
 
   useEffect(() => {
     if (!id) return;
-    supabase
+    api
       .from('members')
       .select('*')
       .eq('id', id)
@@ -115,9 +115,9 @@ function MemberForm() {
     setSaving(true);
     let error;
     if (id) {
-      ({ error } = await supabase.from('members').update(payload).eq('id', id));
+      ({ error } = await api.from('members').update(payload).eq('id', id));
     } else {
-      ({ error } = await supabase.from('members').insert({
+      ({ error } = await api.from('members').insert({
         ...payload,
         role: 'member',
         added_by: me.id,

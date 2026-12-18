@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
@@ -33,7 +33,7 @@ function NotifyForm() {
   const [sent, setSent] = useState([]);
 
   const load = useCallback(async () => {
-    const { data } = await supabase
+    const { data } = await api
       .from('notifications')
       .select('*')
       .is('member_id', null)
@@ -67,7 +67,7 @@ function NotifyForm() {
 
   async function del(n) {
     if (!(await confirmAsync('ይህ ማሳወቂያ ከአባላት ማሳወቂያ ሳጥን ይጥፋ?', 'አጥፋ'))) return;
-    const { error } = await supabase.from('notifications').delete().eq('id', n.id);
+    const { error } = await api.from('notifications').delete().eq('id', n.id);
     if (!error) setSent((l) => l.filter((x) => x.id !== n.id));
   }
 

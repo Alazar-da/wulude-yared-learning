@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { ETHIOPIAN_MONTHS, ethiopianToGregorian, calculateAgeFromGregorian, toEthiopianDate } from '../lib/ethiopianDate';
 import { C } from '../lib/theme';
@@ -39,11 +39,11 @@ export default function RegisterScreen() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) return router.replace('/login');
       setUserId(user.id);
       setEmail(user.email || '');
-      const { data: existing } = await supabase.from('members').select('id').eq('id', user.id).maybeSingle();
+      const { data: existing } = await api.from('members').select('id').eq('id', user.id).maybeSingle();
       if (existing) router.replace('/');
     })();
   }, [router]);
@@ -85,7 +85,7 @@ export default function RegisterScreen() {
 
     setLoading(true);
     const now = new Date().toISOString();
-    const { error: insErr } = await supabase.from('members').insert({
+    const { error: insErr } = await api.from('members').insert({
       id: userId,
       email: email.trim() || null,
       full_name: fullName.trim(),
@@ -246,7 +246,7 @@ export default function RegisterScreen() {
             <Button title="ምዝገባውን አጠናቅቅና ግባ" onPress={onSubmit} loading={loading} />
             <Pressable
               onPress={async () => {
-                await supabase.auth.signOut();
+                await api.auth.signOut();
                 router.replace('/login');
               }}
             >

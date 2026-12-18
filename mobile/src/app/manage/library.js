@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase, LIBRARY_BUCKET } from '../../lib/supabase';
+import { api, LIBRARY_BUCKET } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { uploadPicked, formatBytes } from '../../lib/files';
 import { LIBRARY_KINDS, kindInfo } from '../../lib/library';
@@ -29,7 +29,7 @@ function LibraryManager() {
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('library_items').select('*').order('created_at', { ascending: false });
+    const { data } = await api.from('library_items').select('*').order('created_at', { ascending: false });
     if (data) setList(data);
   }, []);
 
@@ -54,7 +54,7 @@ function LibraryManager() {
         coverPath = (await uploadPicked(cover, LIBRARY_BUCKET, 'covers', { imageMax: 900 })).path;
         uploaded.push(coverPath);
       }
-      const { data, error } = await supabase
+      const { data, error } = await api
         .from('library_items')
         .insert({
           title: title.trim(),
@@ -100,14 +100,14 @@ function LibraryManager() {
 
   async function del(it) {
     if (!(await confirmAsync(`"${it.title}" ይጥፋ? ፋይሉም አብሮ ይጠፋል።`, 'አጥፋ'))) return;
-    const { error } = await supabase.from('library_items').delete().eq('id', it.id);
+    const { error } = await api.from('library_items').delete().eq('id', it.id);
     if (error) return setErr(error.message);
     await removeFiles(LIBRARY_BUCKET, [it.file_path, it.cover_path]);
     setList((l) => l.filter((x) => x.id !== it.id));
   }
 
   async function toggleDownload(it) {
-    const { error } = await supabase.from('library_items').update({ allow_download: !it.allow_download }).eq('id', it.id);
+    const { error } = await api.from('library_items').update({ allow_download: !it.allow_download }).eq('id', it.id);
     if (!error) setList((l) => l.map((x) => (x.id === it.id ? { ...x, allow_download: !x.allow_download } : x)));
   }
 

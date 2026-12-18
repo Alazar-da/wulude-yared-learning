@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../lib/supabase/client';
+import { createClient } from '../../lib/api/client';
 import { loadCache, saveCache, clearAllCache } from '../../lib/offlineCache';
 import PageHeader from '../../components/PageHeader';
 import BottomNav from '../../components/BottomNav';
@@ -49,7 +49,7 @@ async function compressAvatar(file) {
 }
 
 export default function ProfilePage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [member, setMember] = useState(() => loadCache('profile_self', null));
@@ -108,9 +108,9 @@ export default function ProfilePage() {
     if (member) syncFormFromMember(member);
     (async () => {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await api.auth.getUser();
         if (!user) return;
-        const { data: m } = await supabase
+        const { data: m } = await api
           .from('members')
           .select('*')
           .eq('id', user.id)
@@ -121,7 +121,7 @@ export default function ProfilePage() {
           saveCache('profile_self', m);
           syncFormFromMember(m);
           if (m.avatar_path) {
-            const { data: signed } = await supabase.storage
+            const { data: signed } = await api.storage
               .from('media')
               .createSignedUrl(m.avatar_path, 3600);
             if (signed?.signedUrl) setAvatarUrl(signed.signedUrl);
@@ -131,7 +131,7 @@ export default function ProfilePage() {
         // Offline: cached profile stays visible
       }
     })();
-  }, [supabase]);
+  }, [api]);
 
   async function handlePhotoUpload(e) {
     const file = e.target.files?.[0];
@@ -142,12 +142,12 @@ export default function ProfilePage() {
     try {
       const compressed = await compressAvatar(file);
       const path = `avatars/${member.id}/avatar_${Date.now()}.jpg`;
-      const { error: upErr } = await supabase.storage
+      const { error: upErr } = await api.storage
         .from('media')
         .upload(path, compressed, { upsert: true, contentType: 'image/jpeg' });
       if (upErr) throw upErr;
 
-      const { error: updErr } = await supabase
+      const { error: updErr } = await api
         .from('members')
         .update({ avatar_path: path })
         .eq('id', member.id);
@@ -157,7 +157,7 @@ export default function ProfilePage() {
       setMember(updated);
       saveCache('profile_self', updated);
 
-      const { data: signed } = await supabase.storage
+      const { data: signed } = await api.storage
         .from('media')
         .createSignedUrl(path, 3600);
       if (signed?.signedUrl) setAvatarUrl(signed.signedUrl);
@@ -198,7 +198,7 @@ export default function ProfilePage() {
       bio: form.bio.trim() || null,
     };
 
-    const { data: updated, error: updErr } = await supabase
+    const { data: updated, error: updErr } = await api
       .from('members')
       .update(payload)
       .eq('id', member.id)
@@ -220,7 +220,7 @@ export default function ProfilePage() {
 
   async function handleLogout() {
     clearAllCache();
-    await supabase.auth.signOut();
+    await api.auth.signOut();
     router.replace('/login');
   }
 

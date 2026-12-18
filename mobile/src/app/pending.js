@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Button } from '../components/ui';
 import { C } from '../lib/theme';
@@ -12,9 +12,9 @@ export default function PendingScreen() {
   const [status, setStatus] = useState('pending');
 
   const check = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await api.auth.getUser();
     if (!user) return router.replace('/login');
-    const { data: m } = await supabase.from('members').select('status').eq('id', user.id).maybeSingle();
+    const { data: m } = await api.from('members').select('status').eq('id', user.id).maybeSingle();
     if (!m) return router.replace('/register');
     if (m.status === 'approved') {
       await refreshMember();

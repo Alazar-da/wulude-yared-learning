@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { supabase } from '../../../lib/supabase';
+import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { ATTENDANCE, ATTENDANCE_ORDER, kindOf, whenText } from '../../../lib/gatherings';
 import { C } from '../../../lib/theme';
@@ -26,10 +26,10 @@ function AttendanceSheet() {
   const load = useCallback(async () => {
     setLoading(true);
     const [gRes, cRes, mRes, aRes] = await Promise.all([
-      supabase.from('gatherings').select('*').eq('id', gid).maybeSingle(),
-      supabase.from('gathering_codes').select('code').eq('gathering_id', gid).maybeSingle(),
-      supabase.from('members_public').select('id, full_name, christian_name, role, is_ordained').order('full_name'),
-      supabase.from('attendance').select('member_id, status, method').eq('gathering_id', gid),
+      api.from('gatherings').select('*').eq('id', gid).maybeSingle(),
+      api.from('gathering_codes').select('code').eq('gathering_id', gid).maybeSingle(),
+      api.from('members_public').select('id, full_name, christian_name, role, is_ordained').order('full_name'),
+      api.from('attendance').select('member_id, status, method').eq('gathering_id', gid),
     ]);
     const firstErr = gRes.error || mRes.error || aRes.error;
     if (firstErr) setErr(firstErr.message);
@@ -76,7 +76,7 @@ function AttendanceSheet() {
     setBusy(memberId);
     const current = marks[memberId]?.status;
     if (current === status) {
-      const { error } = await supabase.from('attendance').delete().eq('gathering_id', gid).eq('member_id', memberId);
+      const { error } = await api.from('attendance').delete().eq('gathering_id', gid).eq('member_id', memberId);
       if (error) setErr(error.message);
       else
         setMarks((m) => {
@@ -86,7 +86,7 @@ function AttendanceSheet() {
         });
     } else {
       const row = { gathering_id: gid, member_id: memberId, status, method: 'admin', marked_by: me.id, marked_at: new Date().toISOString() };
-      const { error } = await supabase.from('attendance').upsert(row);
+      const { error } = await api.from('attendance').upsert(row);
       if (error) setErr(error.message);
       else setMarks((m) => ({ ...m, [memberId]: row }));
     }
@@ -99,7 +99,7 @@ function AttendanceSheet() {
     if (!(await confirmAsync(`ያልተመዘገቡ ${rest.length} አባላት "ቀርቷል" ይባሉ?`, 'አዎ'))) return;
     const now = new Date().toISOString();
     const rows = rest.map((m) => ({ gathering_id: gid, member_id: m.id, status: 'absent', method: 'admin', marked_by: me.id, marked_at: now }));
-    const { error } = await supabase.from('attendance').upsert(rows);
+    const { error } = await api.from('attendance').upsert(rows);
     if (error) return setErr(error.message);
     setMarks((m) => ({ ...m, ...Object.fromEntries(rows.map((r) => [r.member_id, r])) }));
     setMsg(`${rows.length} አባላት "ቀርቷል" ተብለዋል።`);

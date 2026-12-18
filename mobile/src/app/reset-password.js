@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { supabase } from '../lib/supabase';
+import { api } from '../lib/api';
 import { createSessionFromUrl } from '../lib/authLinks';
 import { C } from '../lib/theme';
 import { Button, Label, Notice, PasswordInput } from '../components/ui';
@@ -31,7 +31,7 @@ export default function ResetPasswordScreen() {
     if (password.length < 6) return setError('የይለፍ ቃል ቢያንስ 6 ፊደል/ቁጥር መሆን አለበት።');
     if (password !== confirm) return setError('ሁለቱ የይለፍ ቃሎች አይመሳሰሉም።');
     setLoading(true);
-    const { error: e } = await supabase.auth.updateUser({ password });
+    const { error: e } = await api.auth.updateUser({ password });
     if (e) {
       setError(e.message || 'የይለፍ ቃሉን መቀየር አልተቻለም። እባክዎ ሊንኩን እንደገና ይጠይቁ።');
       setLoading(false);

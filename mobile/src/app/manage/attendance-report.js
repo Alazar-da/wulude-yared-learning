@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { supabase } from '../../lib/supabase';
+import { api } from '../../lib/api';
 import { ATTENDANCE, ATTENDANCE_ORDER, rate } from '../../lib/gatherings';
 import { C } from '../../lib/theme';
 import { Badge, Card, Chip, Empty, Input, Loading, Notice, PageHeader, Screen } from '../../components/ui';
@@ -24,7 +24,7 @@ function Report() {
   const load = useCallback(async () => {
     setLoading(true);
     const days = RANGES.find((r) => r.key === range)?.days;
-    const { data, error } = await supabase.rpc('attendance_report', {
+    const { data, error } = await api.rpc('attendance_report', {
       p_from: days ? new Date(Date.now() - days * 86400000).toISOString() : null,
       p_to: null,
     });

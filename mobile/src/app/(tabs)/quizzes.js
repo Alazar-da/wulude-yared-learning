@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, isStaffRole } from '../../lib/supabase';
+import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
@@ -29,8 +29,8 @@ export default function QuizzesScreen() {
     (async () => {
       try {
         const [qRes, aRes] = await Promise.all([
-          supabase.from('quizzes').select('*').order('created_at', { ascending: false }),
-          supabase.from('quiz_attempts').select('*').eq('member_id', me.id).order('created_at', { ascending: false }),
+          api.from('quizzes').select('*').order('created_at', { ascending: false }),
+          api.from('quiz_attempts').select('*').eq('member_id', me.id).order('created_at', { ascending: false }),
         ]);
         if (qRes.data) {
           setQuizzes(qRes.data);
@@ -57,7 +57,7 @@ export default function QuizzesScreen() {
     if (!online) return;
     setLoadingQs(true);
     // ጥያቄዎች ያለ መልስ ከሰርቨሩ ይመጣሉ (መልሶቹ ከማስረከብ በፊት ወደ ስልኩ አይላኩም)
-    const { data, error } = await supabase.rpc('get_quiz_questions', { p_quiz_id: String(qz.id) });
+    const { data, error } = await api.rpc('get_quiz_questions', { p_quiz_id: String(qz.id) });
     if (!error && Array.isArray(data)) {
       setQuestions(data);
       saveCache(key, data);
@@ -71,7 +71,7 @@ export default function QuizzesScreen() {
     if (!online) return setSubmitErr('መልሶችን ለማስረከብ ኢንተርኔት ያስፈልጋል።');
     setSubmitting(true);
     // ውጤቱ በሰርቨር ይሰላል፤ ትክክለኛ መልሶችና ማብራሪያዎች ከማስረከብ በኋላ ብቻ ይመጣሉ
-    const { data, error } = await supabase.rpc('submit_quiz', { p_quiz_id: String(selected.id), p_answers: answers });
+    const { data, error } = await api.rpc('submit_quiz', { p_quiz_id: String(selected.id), p_answers: answers });
     setSubmitting(false);
     if (error) {
       return setSubmitErr(

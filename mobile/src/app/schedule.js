@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { supabase, isAdminRole } from '../lib/supabase';
+import { api, isAdminRole } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadCache, saveCache } from '../lib/offlineCache';
 import {
@@ -41,7 +41,7 @@ export default function ScheduleScreen() {
 
   const load = useCallback(async () => {
     if (!online) return;
-    const { data, error } = await supabase.from('schedule_changes').select('lesson_date, start_time, note').order('lesson_date', { ascending: true });
+    const { data, error } = await api.from('schedule_changes').select('lesson_date, start_time, note').order('lesson_date', { ascending: true });
     if (error) return setErr(error.message);
     if (data) {
       setItems(data);
@@ -59,7 +59,7 @@ export default function ScheduleScreen() {
     if (!greg?.iso) return setErr('እባክዎ ቀን እና ሰዓት ያስገቡ።');
     if (!note.trim()) return setErr('እባክዎ የመርሐ ግብሩን መግለጫ ይጻፉ።');
     setSaving(true);
-    const { error } = await supabase
+    const { error } = await api
       .from('schedule_changes')
       .upsert({ lesson_date: greg.iso, start_time: `${startTime}:00`, note: note.trim() || null }, { onConflict: 'lesson_date' });
     setSaving(false);
@@ -71,7 +71,7 @@ export default function ScheduleScreen() {
 
   async function handleDelete(dateStr) {
     if (!(await confirmAsync('ይህን መርሐ ግብር ማጥፋት ይፈልጋሉ?', 'አጥፋ'))) return;
-    const { error } = await supabase.from('schedule_changes').delete().eq('lesson_date', dateStr);
+    const { error } = await api.from('schedule_changes').delete().eq('lesson_date', dateStr);
     if (!error) {
       const next = items.filter((i) => i.lesson_date !== dateStr);
       setItems(next);

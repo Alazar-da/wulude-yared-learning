@@ -1,26 +1,26 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '../../../lib/supabase/client';
+import { createClient } from '../../../lib/api/client';
 import { formatEthiopianDate } from '../../../lib/ethiopianDate';
 import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
 
 function MemberAvatar({ path, name }) {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const [url, setUrl] = useState('');
 
   useEffect(() => {
     let active = true;
     if (!path) return;
     (async () => {
-      const { data } = await supabase.storage.from('media').createSignedUrl(path, 3600);
+      const { data } = await api.storage.from('media').createSignedUrl(path, 3600);
       if (data?.signedUrl && active) setUrl(data.signedUrl);
     })();
     return () => {
       active = false;
     };
-  }, [path, supabase]);
+  }, [path, api]);
 
   if (url) {
     return (
@@ -39,7 +39,7 @@ function MemberAvatar({ path, name }) {
 }
 
 export default function AdminMembersPage() {
-  const supabase = useMemo(() => createClient(), []);
+  const api = useMemo(() => createClient(), []);
   const router = useRouter();
 
   const [me, setMe] = useState(null);
@@ -53,7 +53,7 @@ export default function AdminMembersPage() {
 
   async function loadMembers() {
     setLoading(true);
-    const { data, error } = await supabase
+    const { data, error } = await api
       .from('members')
       .select('*')
       .order('created_at', { ascending: false });
@@ -64,12 +64,12 @@ export default function AdminMembersPage() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await api.auth.getUser();
       if (!user) {
         router.replace('/login');
         return;
       }
-      const { data: m } = await supabase
+      const { data: m } = await api
         .from('members')
         .select('*')
         .eq('id', user.id)
@@ -82,7 +82,7 @@ export default function AdminMembersPage() {
       setMe(m);
       await loadMembers();
     })();
-  }, [supabase, router]);
+  }, [api, router]);
 
   async function updateMember(id, patch) {
     setErr('');
@@ -90,7 +90,7 @@ export default function AdminMembersPage() {
     if (patch.status === 'rejected') {
       if (!confirm('ይህን አባል ውድቅ ለማድረግ (ለጊዜው ለማገድ) እርግጠኛ ነዎት?')) return;
     }
-    const { error } = await supabase.from('members').update(patch).eq('id', id);
+    const { error } = await api.from('members').update(patch).eq('id', id);
     if (error) {
       setErr(error.message || 'ማዘመን አልተቻለም (main_admin ፈቃድ ሊያስፈልግ ይችላል)።');
       return;

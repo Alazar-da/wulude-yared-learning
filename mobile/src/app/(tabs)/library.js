@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { supabase, isStaffRole } from '../../lib/supabase';
+import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatBytes } from '../../lib/files';
@@ -32,8 +32,8 @@ export default function LibraryScreen() {
     if (!online || !allowed) return;
     try {
       const [z, l] = await Promise.all([
-        supabase.from('zema').select('*').order('title', { ascending: true }),
-        supabase.from('library_items').select('*').order('created_at', { ascending: false }),
+        api.from('zema').select('*').order('title', { ascending: true }),
+        api.from('library_items').select('*').order('created_at', { ascending: false }),
       ]);
       if (z.data) {
         setZema(z.data);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase, isStaffRole } from '../../lib/supabase';
+import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate, formatEthiopianTime, getNextSundayIso } from '../../lib/ethiopianDate';
@@ -32,8 +32,8 @@ export default function HomeScreen() {
     try {
       const todayIso = new Date().toISOString().slice(0, 10);
       const [postsRes, schedRes] = await Promise.all([
-        supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(40),
-        supabase
+        api.from('posts').select('*').order('created_at', { ascending: false }).limit(40),
+        api
           .from('schedule_changes')
           .select('*')
           .gte('lesson_date', todayIso)
@@ -50,7 +50,7 @@ export default function HomeScreen() {
       saveCache('home_schedule', schedRes.data || null);
 
       if (isStaff) {
-        const { count } = await supabase
+        const { count } = await api
           .from('members')
           .select('id', { count: 'exact', head: true })
           .eq('status', 'pending');

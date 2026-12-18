@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { supabase } from './supabase';
+import { api } from './api';
 import './alarms'; // የማሳወቂያ handler (ፊት ለፊት ሲሆንም እንዲታይ)
 
 export const PUSH_CHANNEL = 'announcements';
@@ -29,7 +29,7 @@ export async function registerForPush() {
       return null;
     }
     const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
-    const { error } = await supabase.rpc('register_push_token', { p_token: token, p_platform: Platform.OS });
+    const { error } = await api.rpc('register_push_token', { p_token: token, p_platform: Platform.OS });
     if (error) return null;
     globalThis.localStorage?.setItem(TOKEN_KEY, token);
     return token;
@@ -42,7 +42,7 @@ export async function registerForPush() {
 export async function unregisterPush() {
   try {
     const token = globalThis.localStorage?.getItem(TOKEN_KEY);
-    if (token) await supabase.from('push_tokens').delete().eq('token', token);
+    if (token) await api.from('push_tokens').delete().eq('token', token);
     globalThis.localStorage?.removeItem(TOKEN_KEY);
   } catch {
     // ignore
@@ -75,8 +75,8 @@ export function useUnreadCount(memberId) {
     if (!memberId) return;
     try {
       const [n, r] = await Promise.all([
-        supabase.from('notifications').select('id').order('created_at', { ascending: false }).limit(50),
-        supabase.from('notification_reads').select('notification_id').eq('member_id', memberId).limit(500),
+        api.from('notifications').select('id').order('created_at', { ascending: false }).limit(50),
+        api.from('notification_reads').select('notification_id').eq('member_id', memberId).limit(500),
       ]);
       if (n.error || r.error) return;
       const read = new Set((r.data || []).map((x) => x.notification_id));

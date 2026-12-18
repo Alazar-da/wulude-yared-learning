@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState } from 'react';
-import { supabase } from './supabase';
+import { api } from './api';
 import { loadCache, saveCache, clearAllCache } from './offlineCache';
 import { unregisterPush } from './push';
 
@@ -22,7 +22,7 @@ export function AuthProvider({ children }) {
       return null;
     }
     try {
-      const { data: m, error } = await supabase
+      const { data: m, error } = await api
         .from('members')
         .select('*')
         .eq('id', userId)
@@ -43,7 +43,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data } = await supabase.auth.getSession();
+      const { data } = await api.auth.getSession();
       if (!active) return;
       setSession(data.session);
       if (data.session) await refreshMember(data.session.user.id);
@@ -51,10 +51,9 @@ export function AuthProvider({ children }) {
       if (active) setLoading(false);
     })();
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+    const { data: sub } = api.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
-        // Supabase በcallback ውስጥ ቀጥታ ጥያቄ ማድረግን አይመክርም (deadlock) — ትንሽ እናዘገየዋለን
         setTimeout(() => refreshMember(s?.user?.id), 0);
       }
       if (event === 'SIGNED_OUT') {
@@ -72,7 +71,7 @@ export function AuthProvider({ children }) {
     await unregisterPush();
     clearAllCache();
     setMember(null);
-    await supabase.auth.signOut();
+    await api.auth.signOut();
   }, []);
 
   const value = {
