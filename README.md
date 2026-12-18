@@ -134,9 +134,25 @@ You need Node.js 20 or newer.
 6. Run the phone app: see `mobile/README.md`. Set `EXPO_PUBLIC_API_URL` to the website's address.
 7. To deploy on Vercel, add the same variables from `.env` under Project → Settings → Environment Variables.
 
-**The first main admin:** sign up in the app and fill in the membership form. Then, in
-the database (for example with `npx prisma studio`), set that member's `status` to
-`approved` and `role` to `main_admin`. From then on, roles are managed in the app.
+**The first main admin:** sign up on the website or in the app, then run
+`npm run db:make-admin -- you@example.com "ሙሉ ስም"`. From then on, roles are managed in the app.
+
+### Run it on your computer and phone (same Wi-Fi)
+1. `npm run build`, then `npx next start -H 0.0.0.0 -p 3000`. The site is at
+   `http://<your-computer's-IP>:3000` (find the IP with `ipconfig`). Allow Node.js through
+   Windows Firewall when asked, or phones can't reach it.
+2. Build an Android app that talks to it:
+   ```bash
+   cd mobile
+   EXPO_PUBLIC_API_URL=http://<your-computer's-IP>:3000 npx expo prebuild --platform android --clean
+   cd android && ./gradlew assembleRelease
+   ```
+   The APK is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it to the
+   phone and install it. The address is built into the app, so rebuild if the IP changes.
+   For a real release, deploy the website (for example to Vercel) and build with that
+   https address instead, or use `npx eas-cli build -p android`.
+3. Without Cloudflare R2 you can use the local file store from "Testing locally" by
+   setting `S3_ENDPOINT=http://<your-computer's-IP>:9090` (files then live only on this computer).
 
 ### Moving data from the old Supabase version
 Add `SUPABASE_DB_URL` to `.env`, then run `npm run db:migrate-from-supabase` (a dry run that

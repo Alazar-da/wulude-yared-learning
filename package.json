@@ -9,6 +9,7 @@
     "postinstall": "prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:schema-map": "node scripts/gen-schema-map.mjs",
+    "db:make-admin": "node --env-file=.env scripts/make-admin.mjs",
     "db:migrate-from-supabase": "node --env-file=.env scripts/migrate-from-supabase.mjs"
   },
   "dependencies": {
