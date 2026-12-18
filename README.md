@@ -1,4 +1,4 @@
-# Wlude Yared (ውሉደ ያሬድ ዘ-ጃቴ)
+# Wulude Yared (ውሉደ ያሬድ ዘ-ጃቴ)
 
 A members' app for the deacons' association of Jate Kidane Mihret Cathedral
 (የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል ዲያቆናት ማኅበር). It has a phone app
@@ -150,7 +150,9 @@ You need Node.js 20 or newer.
    The APK is `mobile/android/app/build/outputs/apk/release/app-release.apk`. Copy it to the
    phone and install it. The address is built into the app, so rebuild if the IP changes.
    For a real release, deploy the website (for example to Vercel) and build with that
-   https address instead, or use `npx eas-cli build -p android`.
+   https address instead. Or build in Expo's cloud (no Android tools needed): in `mobile`, run
+   `npx eas-cli login`, then `npx eas-cli build -p android --profile preview`. The API address
+   for that build is set in `mobile/eas.json` (`preview.env.EXPO_PUBLIC_API_URL`).
 3. Without Cloudflare R2 you can use the local file store from "Testing locally" by
    setting `S3_ENDPOINT=http://<your-computer's-IP>:9090` (files then live only on this computer).
 

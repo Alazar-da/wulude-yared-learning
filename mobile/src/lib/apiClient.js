@@ -1,5 +1,5 @@
 // COPY of ../../../lib/apiClient.js (the website's). Keep the two files the same.
-// Client for the Wlude Yared API (app/api in the Next.js site, backed by Prisma Postgres).
+// Client for the Wulude Yared API (app/api in the Next.js site, backed by Prisma Postgres).
 //
 // It deliberately offers the same calls the screens already used with Supabase
 // (auth.*, from(...).select().eq()..., rpc(...), storage.from(...), channel(...)),

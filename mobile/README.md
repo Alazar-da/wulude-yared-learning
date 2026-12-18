@@ -1,4 +1,4 @@
-# Wlude Yared (ውሉደ ያሬድ ዘ-ጃቴ) — React Native app
+# Wulude Yared (ውሉደ ያሬድ ዘ-ጃቴ) — React Native app
 
 This is the native mobile version of the app, built with **Expo SDK 58 + Expo Router**.
 It replaces the Capacitor wrapper (which only loaded the Vercel website inside a WebView).
