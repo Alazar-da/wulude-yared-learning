@@ -2,7 +2,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { C } from '../lib/theme';
 
-export const LOGO = require('../../assets/logo.jpeg');
+export const LOGO = require('../../assets/brand/icon-round.jpg');
+const BADGE = require('../../assets/splash-icon.png');
 
 export function Logo({ size = 80, style }) {
   return (
@@ -17,8 +18,7 @@ export function Logo({ size = 80, style }) {
 export default function Splash() {
   return (
     <View style={{ flex: 1, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-      <Logo size={84} />
-      <Text style={{ color: C.gold, fontWeight: '700', fontSize: 15 }}>ውሉደ ያሬድ ዘ-ጃቴ</Text>
+      <Image source={BADGE} style={{ width: 160, height: 160 }} contentFit="contain" />
       <ActivityIndicator color={C.gold} />
     </View>
   );

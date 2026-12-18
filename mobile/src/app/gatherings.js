@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { api, isStaffRole } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadCache, saveCache } from '../lib/offlineCache';
@@ -62,12 +62,15 @@ export default function GatheringsScreen() {
   const isStaff = isStaffRole(member?.role);
   const approved = member?.status === 'approved';
 
+  const inTab = useSegments()[0] === '(tabs)';
+
   const load = useCallback(async () => {
-    if (!online || !member?.id) return;
+    if (!online) return;
     try {
       const [g, a] = await Promise.all([
         api.from('gatherings').select('*').order('starts_at', { ascending: false }).limit(200),
-        api.from('attendance').select('gathering_id, status').eq('member_id', member.id),
+        // the member app has no account, so no personal attendance history
+        member?.id ? api.from('attendance').select('gathering_id, status').eq('member_id', member.id) : { data: null },
       ]);
       if (g.data) {
         setList(g.data);
@@ -103,8 +106,9 @@ export default function GatheringsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <PageHeader
-        title="ስብሰባዎች እና መገኘት"
-        subtitle="መርሐ ግብሮች፣ ራስ-ምዝገባ እና የመገኘት ታሪክዎ"
+        title={member?.id ? 'ስብሰባዎች እና መገኘት' : 'ስብሰባዎች'}
+        subtitle={member?.id ? 'መርሐ ግብሮች፣ ራስ-ምዝገባ እና የመገኘት ታሪክዎ' : 'የሚመጡ እና ያለፉ ስብሰባዎች፣ መርሐ ግብሮች'}
+        back={!inTab}
         right={
           isStaff ? (
             <Button small variant="gold" title="⚙️ አስተዳድር" onPress={() => router.push('/manage/gatherings')} />

@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { createApiClient } from './apiClient';
 
 // በስልክ ላይ localStorage የለም፤ expo-sqlite ቀጥታ (sync) የሚሠራ localStorage ይሰጠናል።
@@ -8,9 +9,11 @@ if (Platform.OS !== 'web') {
 }
 
 // የድረ-ገጹ አድራሻ (API የሚገኘው እዚያ /api ስር ነው)፣ ለምሳሌ https://wulude-yared.vercel.app
-const url = process.env.EXPO_PUBLIC_API_URL;
+// It comes from EXPO_PUBLIC_API_URL (mobile/.env.local, or eas.json for APK builds).
+const url = (process.env.EXPO_PUBLIC_API_URL || Constants.expoConfig?.extra?.apiUrl || '').replace(/\/+$/, '');
 
 export const isApiConfigured = Boolean(url);
+export const API_URL = url;
 
 export const api = createApiClient({
   url: url || 'https://example.invalid',

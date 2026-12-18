@@ -4,15 +4,16 @@
 //   POST /api/storage/upload-url    signed upload link (lib/server/storage.js)
 //   POST /api/storage/download-url  signed download link
 //   POST /api/storage/remove
-//   POST /api/auth/signup | login | recover ;  GET|PUT /api/auth/user
-//   GET  /api/auth/google  ->  Google  ->  /api/auth/google/callback
+//   POST /api/auth/admin-login      the admin's username + password from .env
+//   GET  /api/auth/user             who is signed in (and a fresh session)
+//   Without a session the API is read-only public content, for the member app.
 import { NextResponse } from 'next/server';
 import { userFromRequest } from '../../../lib/server/auth';
 import { buildContext } from '../../../lib/server/policies';
 import { runQuery } from '../../../lib/server/db';
 import { runRpc } from '../../../lib/server/rpc';
 import { signUpload, signDownload, removeFiles } from '../../../lib/server/storage';
-import { signIn, signUp, updateUser, recover, googleStart, googleCallback } from '../../../lib/server/authRoutes';
+import { adminSignIn } from '../../../lib/server/adminAuth';
 import { publicUser, issueSession } from '../../../lib/server/auth';
 
 export const runtime = 'nodejs';
@@ -47,16 +48,18 @@ function fail(e) {
 async function handle(req, { params }) {
   const { path = [] } = await params;
   const route = path.join('/');
-  const url = new URL(req.url);
   const body = req.method === 'POST' || req.method === 'PUT' ? await req.json().catch(() => ({})) : {};
 
   try {
     // ---------- sign-in (no session needed) ----------
-    if (route === 'auth/signup' && req.method === 'POST') return json(await signUp(body));
-    if (route === 'auth/login' && req.method === 'POST') return json(await signIn(body));
-    if (route === 'auth/recover' && req.method === 'POST') return json(await recover(body, url.origin));
-    if (route === 'auth/google' && req.method === 'GET') return NextResponse.redirect(await googleStart(url));
-    if (route === 'auth/google/callback' && req.method === 'GET') return NextResponse.redirect(await googleCallback(url));
+    // Only the admin signs in, with the username and password from .env.
+    // Sign-up, email login, password reset and Google sign-in are switched off.
+    if (route === 'auth/admin-login' && req.method === 'POST') {
+      const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
+      return json(await adminSignIn(body, ip));
+    }
+    if (['auth/signup', 'auth/login', 'auth/recover', 'auth/google', 'auth/google/callback'].includes(route))
+      return json({ error: { message: 'Sign-up and member sign-in are turned off. Only the admin signs in.', code: 'disabled' } }, 410);
     if (route === 'health') return json({ ok: true });
 
     const user = await userFromRequest(req);
@@ -64,7 +67,8 @@ async function handle(req, { params }) {
       if (!user) return json({ error: { message: 'Auth session missing!', code: 'session_not_found' } }, 401);
       return json({ user: publicUser(user), session: await issueSession(user) });
     }
-    if (route === 'auth/user' && req.method === 'PUT') return json(await updateUser(user, body));
+    if (route === 'auth/user' && req.method === 'PUT')
+      return json({ error: { message: 'The admin password is set in .env (ADMIN_PASSWORD).', code: 'disabled' } }, 410);
 
     const ctx = await buildContext(user);
     if (route === 'db' && req.method === 'POST') return json(await runQuery(ctx, body));

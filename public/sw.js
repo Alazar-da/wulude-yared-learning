@@ -1,4 +1,4 @@
-const CACHE_NAME = 'wulude-yared-v4';
+const CACHE_NAME = 'wulude-yared-v5';
 const CORE_ASSETS = [
   '/',
   '/logo.jpeg',

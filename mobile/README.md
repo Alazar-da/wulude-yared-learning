@@ -1,35 +1,39 @@
-# Wulude Yared (ውሉደ ያሬድ ዘ-ጃቴ) — React Native app
+# Wulude Yared (ውሉደ ያሬድ ዘ-ጃቴ) — phone apps
 
 This is the native mobile version of the app, built with **Expo SDK 58 + Expo Router**.
 It replaces the Capacitor wrapper (which only loaded the Vercel website inside a WebView).
 The app talks to the API in the Next.js website (parent folder, `app/api`), which stores
 data in Prisma Postgres and files in Cloudflare R2. Setup of the server is in `../README.md`.
 
+## Run## Two apps from this folder
+
+| | Member app | Admin app |
+|---|---|---|
+| Name | Wulude Yared | Wulude Yared Admin |
+| Android package | `org.zejate.wuludeyared` | `org.zejate.wuludeyared.admin` |
+| Sign-in | none | username + password from the server's `.env` |
+| Start with Expo Go | `npm start` | `npm run start:admin` |
+| Build an APK | `npx eas-cli build -p android --profile member` | `npx eas-cli build -p android --profile admin` |
+
+`app.config.js` picks the variant from `APP_VARIANT`; screens check `IS_ADMIN_APP` from
+`src/lib/variant.js`.
+
 ## Run it
 
 ```bash
 cd mobile
 npm install
-cp .env.example .env          # EXPO_PUBLIC_API_URL = the website's address
-npx expo start                # then press "a" for Android, or scan with a dev build
+# the website's address (your computer's IP on the Wi-Fi, see `ipconfig`):
+echo EXPO_PUBLIC_API_URL=http://192.168.1.20:3000 > .env.local
+npm start            # member app;  npm run start:admin for the admin app
 ```
 
-Because the app uses native modules (audio recording, notifications, file system), use a
-**development build** rather than Expo Go for full testing:
+For APK builds the address comes from `eas.json` (`env.EXPO_PUBLIC_API_URL` in each
+profile), because `.env.local` is not uploaded to Expo. If the app says it cannot reach the
+server, check that address, that the website is running, and that the phone is on the
+same Wi-Fi.
 
-```bash
-npx expo run:android          # local, needs Android Studio
-# or in the cloud:
-npx eas-cli@latest build --profile development --platform android
-```
-
-Build an installable APK for members:
-
-```bash
-npx eas-cli@latest build --profile preview --platform android
-```
-
-`src/lib/apiClient.js` is a copy of the website's `lib/apiClient.js`. Change both together.
+ib/apiClient.js` is a copy of the website's `lib/apiClient.js`. Change both together.
 
 ## Push notifications
 
@@ -48,8 +52,7 @@ The website's server sends the pushes through Expo when a notification is create
 | `app/profile/page.js`             | `src/app/(tabs)/profile.js`           |
 | `app/admin/page.js`               | `src/app/(tabs)/admin.js`             |
 | `app/admin/{posts,members,quizzes,analytics}` | `src/app/manage/*.js`     |
-| `app/schedule`, `login`, `register`, `pending`, `reset-password` | `src/app/*.js` |
-| `app/auth/callback/route.js`      | `src/app/auth/callback.js` (deep link) |
+| `app/schedule`, `login`        | `src/app/*.js` (login is the admin app's) |
 | `components/BottomNav.js`         | `src/app/(tabs)/_layout.js` (native tabs) |
 | `components/MediaView.js`, `PostFeed.js` | `src/components/` (expo-audio, expo-image) |
 | `lib/offlineCache.js`             | `src/lib/offlineCache.js` (SQLite-backed localStorage) |

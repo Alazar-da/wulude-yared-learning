@@ -653,7 +653,7 @@
    },
    "member_id": {
     "type": "String",
-    "optional": false,
+    "optional": true,
     "native": "Uuid"
    },
    "platform": {

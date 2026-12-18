@@ -1,12 +1,43 @@
 {
-  "cli": { "appVersionSource": "remote" },
+  "cli": {
+    "appVersionSource": "remote"
+  },
   "build": {
-    "development": { "developmentClient": true, "distribution": "internal" },
-    "preview": {
+    "member": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "http://192.168.1.20:3000" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "member",
+        "EXPO_PUBLIC_API_URL": "http://192.168.1.20:3000"
+      }
     },
-    "production": { "autoIncrement": true }
+    "admin": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "admin",
+        "EXPO_PUBLIC_API_URL": "http://192.168.1.20:3000"
+      }
+    },
+    "preview": {
+      "extends": "member"
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://YOUR-SITE.vercel.app"
+      }
+    },
+    "production-admin": {
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "admin",
+        "EXPO_PUBLIC_API_URL": "https://YOUR-SITE.vercel.app"
+      }
+    }
   }
 }

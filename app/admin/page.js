@@ -52,8 +52,8 @@ export default function AdminHubPage() {
     {
       href: '/admin/members',
       icon: '👥',
-      title: 'የአባላት ማጽደቂያ',
-      desc: 'አዲስ ተመዝጋቢዎችን ይመልከቱና ያጽድቁ',
+      title: 'የአባላት አስተዳደር',
+      desc: 'አዲስ አባል መዝግብ (ማዕረግ፣ ስም፣ ስልክ)፣ አስተካክል፣ አጥፋ',
       badge: stats.pending > 0 ? `${stats.pending} አዲስ` : null,
     },
     {
@@ -69,13 +69,6 @@ export default function AdminHubPage() {
       title: 'አዲስ ልጥፍ / ፖስተር / ድምፅ',
       desc: 'ፖስተር፣ ፎቶ ወይም የድምፅ ትምህርት ይልቀቁ',
       badge: `${stats.posts}`,
-    },
-    {
-      href: '/admin/quizzes',
-      icon: '📝',
-      title: 'ፈተና መፍጠሪያ',
-      desc: 'ምርጫ፣ እውነት/ሐሰት እና አጭር መልስ ያዘጋጁ',
-      badge: `${stats.quizzes}`,
     },
     {
       href: '/admin/analytics',

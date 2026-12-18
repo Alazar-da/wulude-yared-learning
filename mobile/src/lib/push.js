@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { api } from './api';
+import { loadCache } from './offlineCache';
 import './alarms'; // የማሳወቂያ handler (ፊት ለፊት ሲሆንም እንዲታይ)
 
 export const PUSH_CHANNEL = 'announcements';
@@ -72,11 +73,13 @@ export function useNotificationTaps() {
 export function useUnreadCount(memberId) {
   const [count, setCount] = useState(0);
   const refresh = useCallback(async () => {
-    if (!memberId) return;
     try {
       const [n, r] = await Promise.all([
         api.from('notifications').select('id').order('created_at', { ascending: false }).limit(50),
-        api.from('notification_reads').select('notification_id').eq('member_id', memberId).limit(500),
+        // the member app keeps what was read on the phone (see notifications.js)
+        memberId
+          ? api.from('notification_reads').select('notification_id').eq('member_id', memberId).limit(500)
+          : { data: loadCache('notification_reads', []).map((id) => ({ notification_id: id })) },
       ]);
       if (n.error || r.error) return;
       const read = new Set((r.data || []).map((x) => x.notification_id));

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { ImageBackground, Pressable, RefreshControl, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { IS_ADMIN_APP } from '../../lib/variant';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate, formatEthiopianTime, getNextSundayIso } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
@@ -14,6 +15,8 @@ import { useNetwork } from '../../components/OfflineBanner';
 import { AnnouncementCard, fetchAnnouncements } from '../../components/Announcements';
 import { useUnreadCount } from '../../lib/push';
 import { displayName } from '../../lib/options';
+
+const PATTERN = require('../../../assets/brand/pattern-navy.jpg');
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -81,13 +84,13 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.cream }}>
-      <View style={{ backgroundColor: C.navy, borderBottomWidth: 2, borderBottomColor: C.gold, paddingTop: insets.top + 10, paddingBottom: 12, paddingHorizontal: 16 }}>
+      <ImageBackground source={PATTERN} resizeMode="repeat" style={{ backgroundColor: C.navy, borderBottomWidth: 2, borderBottomColor: C.gold, paddingTop: insets.top + 10, paddingBottom: 12, paddingHorizontal: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 }}>
             <Logo size={44} />
             <View style={{ flexShrink: 1 }}>
               <Text style={{ color: C.gold, fontWeight: '700', fontSize: 16 }} numberOfLines={1}>ውሉደ ያሬድ ዘ-ጃቴ</Text>
-              <Text style={{ color: C.slate300, fontSize: 11 }} numberOfLines={1}>ሰላም {displayName(member) || 'አባል'}</Text>
+              <Text style={{ color: C.slate300, fontSize: 11 }} numberOfLines={1}>{member ? `ሰላም ${displayName(member)}` : 'የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል ዲያቆናት ማኅበር'}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -96,7 +99,7 @@ export default function HomeScreen() {
                 <Text style={{ color: C.gold, fontSize: 12, fontWeight: '700' }}>📅 መርሐ ግብር</Text>
               </Pressable>
             </Link>
-            <Link href="/notifications" asChild>
+            <Link href={IS_ADMIN_APP ? '/notifications' : '/alerts'} asChild>
               <Pressable accessibilityLabel="ማሳወቂያዎች" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.5)', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 17 }}>🔔</Text>
                 {unread > 0 && (
@@ -108,7 +111,7 @@ export default function HomeScreen() {
             </Link>
           </View>
         </View>
-      </View>
+      </ImageBackground>
 
       <Screen refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.navy} />}>
         {isStaff && pendingCount > 0 && (
@@ -149,12 +152,12 @@ export default function HomeScreen() {
           </Pressable>
         </Link>
 
-        <Link href="/gatherings" asChild>
+        <Link href={IS_ADMIN_APP ? '/manage/gatherings' : '/events'} asChild>
           <Pressable style={{ borderRadius: 16, backgroundColor: C.navy, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text style={{ fontSize: 20 }}>🤝</Text>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: C.gold }}>ስብሰባዎች እና መገኘት</Text>
-              <Text style={{ fontSize: 12, color: C.slate200 }}>የሚመጡ መርሐ ግብሮች፣ "ተገኝቻለሁ" እና የመገኘት ታሪክዎ</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: C.gold }}>ስብሰባዎች</Text>
+              <Text style={{ fontSize: 12, color: C.slate200 }}>የሚመጡ ስብሰባዎች እና መርሐ ግብሮች</Text>
             </View>
             <Text style={{ color: C.gold, fontWeight: '700' }}>→</Text>
           </Pressable>

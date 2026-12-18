@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useSegments } from 'expo-router';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadCache, saveCache } from '../lib/offlineCache';
@@ -19,12 +19,15 @@ export default function NotificationsScreen() {
   const [read, setRead] = useState(() => new Set(loadCache('notification_reads', [])));
   const [refreshing, setRefreshing] = useState(false);
 
+  const inTab = useSegments()[0] === '(tabs)';
+
   const load = useCallback(async () => {
-    if (!online || !member?.id) return;
+    if (!online) return;
     try {
       const [n, r] = await Promise.all([
         api.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
-        api.from('notification_reads').select('notification_id').eq('member_id', member.id).limit(500),
+        // the member app keeps what was read on the phone only
+        member?.id ? api.from('notification_reads').select('notification_id').eq('member_id', member.id).limit(500) : { data: null },
       ]);
       if (n.data) {
         setList(n.data);
@@ -45,10 +48,11 @@ export default function NotificationsScreen() {
   }, [load]);
 
   async function markRead(n) {
-    if (read.has(n.id) || !member?.id) return;
+    if (read.has(n.id)) return;
     const next = new Set(read).add(n.id);
     setRead(next);
     saveCache('notification_reads', [...next]);
+    if (!member?.id) return;
     await api.from('notification_reads').upsert({ notification_id: n.id, member_id: member.id }, { ignoreDuplicates: true });
   }
 
@@ -56,7 +60,7 @@ export default function NotificationsScreen() {
     const all = new Set([...read, ...list.map((n) => n.id)]);
     setRead(all);
     saveCache('notification_reads', [...all]);
-    await api.rpc('mark_all_notifications_read');
+    if (member?.id) await api.rpc('mark_all_notifications_read');
   }
 
   const unread = list.filter((n) => !read.has(n.id)).length;
@@ -65,6 +69,7 @@ export default function NotificationsScreen() {
     <View style={{ flex: 1 }}>
       <PageHeader
         title="ማሳወቂያዎች"
+        back={!inTab}
         subtitle={unread ? `${unread} ያልተነበቡ` : 'ሁሉም ተነብበዋል'}
         right={
           unread > 0 ? (

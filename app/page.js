@@ -45,7 +45,7 @@ export default function HomePage() {
           .maybeSingle();
 
         if (!m) {
-          if (active) router.replace('/register');
+          if (active) router.replace('/login');
           return;
         }
         if (m.status === 'rejected') {
