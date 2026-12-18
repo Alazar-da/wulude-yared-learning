@@ -5,7 +5,7 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "http://10.181.205.17:3000" }
+      "env": { "EXPO_PUBLIC_API_URL": "http://192.168.1.20:3000" }
     },
     "production": { "autoIncrement": true }
   }
