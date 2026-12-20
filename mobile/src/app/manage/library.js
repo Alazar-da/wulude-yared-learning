@@ -7,7 +7,7 @@ import { uploadPicked, formatBytes } from '../../lib/files';
 import { LIBRARY_KINDS, kindInfo } from '../../lib/library';
 import { C } from '../../lib/theme';
 import { Button, Card, Input, Label, Notice, PageHeader, Screen, confirmAsync } from '../../components/ui';
-import { AudienceSelect, FileBox, Toggle, removeFiles, sendNotification } from '../../components/AdminForm';
+import { AudienceSelect, DownloadSelect, FileBox, Toggle, removeFiles, sendNotification } from '../../components/AdminForm';
 import StaffGuard from '../../components/StaffGuard';
 
 function LibraryManager() {
@@ -173,13 +173,7 @@ function LibraryManager() {
           onClear={() => setCover(null)}
         />
         <AudienceSelect value={audience} onChange={setAudience} />
-        <Toggle
-          value={allowDownload}
-          onChange={setAllowDownload}
-          on="✅ ማጋራት / ማውረድ ተፈቅዷል"
-          off="🔒 በአፑ ውስጥ ብቻ"
-          desc="ሲጠፋ አባላት ፋይሉን በአፑ ውስጥ ብቻ ይከፍታሉ (ማጋራት አይችሉም)"
-        />
+        <DownloadSelect value={allowDownload} onChange={setAllowDownload} />
         <Toggle value={notify} onChange={setNotify} on="🔔 ለአባላት ማሳወቂያ ይላክ" off="🔕 ማሳወቂያ አይላክ" />
         <Button title={saving ? 'በመጫን ላይ... እባክዎ ይጠብቁ' : '🚀 ጫን'} onPress={save} loading={saving} />
       </Card>

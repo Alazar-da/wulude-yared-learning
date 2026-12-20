@@ -5,55 +5,52 @@ A members' app for the deacons' association of Jate Kidane Mihret Cathedral
 (Android/iOS) and a website, and both share one server and one database. Everything
 on screen is in Amharic, with dates in the Ethiopian calendar.
 
-There are **two phone apps** made from the same code in `mobile/`:
+There is **one phone app** and a website, with two ways to sign in:
 
-| App | Who uses it | Sign-in |
+| Who | Signs in with | Then |
 |---|---|---|
-| **Wulude Yared** (member app) | Every member | None. Open it and use it. |
-| **Wulude Yared Admin** (admin app) | The admin | Username and password from the server's `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`) |
+| Members | **Gmail (Google)** | A new member fills in the membership form and waits. An admin approves them and gives them a role. |
+| The admin | Username and password from the server's `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`), under "🔐 የአስተዳዳሪ መግቢያ" on the sign-in screen | Goes straight to the admin hub. |
 
-The website is for the admin too, with the same username and password. There is no
-sign-up and no Google sign-in. The admin adds every member (title, name, phone) and takes
-attendance for every gathering, so members who have no phone are still counted.
+Everyone stays signed in: the app renews its token each time it opens (sessions last 60 days
+from the last use). The admin can also add members who have no phone (title, name, phone)
+and take attendance for every gathering, so those members are still counted.
 
 This is a learning project. It shows a full stack built from parts that are common
-in real apps: a React Native phone app (built as two apps), a Next.js website with its
-own API, a PostgreSQL database through Prisma, file storage on Cloudflare R2, token
-sign-in, permissions checked on the server and push notifications.
+in real apps: a React Native phone app, a Next.js website with its own API, a PostgreSQL
+database through Prisma, file storage on Vercel Blob, Google sign-in, role-based
+permissions checked on the server and push notifications.
 
 ---
 
-## What the apps do
+## What the app does
 
-### Member app (no sign-in)
+### For every approved member
 | Feature | What it does |
 |---|---|
+| **Gmail sign-in and membership form** | Name, Christian name, phone, Telegram, birth date (Ethiopian calendar), parish, address (ሰፈር), ordained or not and the year, study or work, talent, Abinet school (4 houses), service department, confessor father, Sunday school. Members under 18 need a guardian's consent. |
 | **Home** | Next Sunday's class time, pinned announcements, gatherings and the latest posts (posters, audio lessons, text). |
-| **Zema library (የዜማ ቤት)** | Hymns by type (ወረብ, መዝሙር, ቅዳሴ …), mode (ግዕዝ, ዕዝል, አራራይ) and season, with lyrics, adjustable text size, audio and notation sheets, plus favourites saved on the phone. |
-| **E-library (ቤተ መጻሕፍት)** | Books (PDF/EPUB), audio, video and documents to open or download. Audio lessons can be saved for listening offline. |
-| **Gatherings** | Upcoming and past gatherings with their picture, date, place and description. |
-| **Questions & answers** | Ask a question without giving a name. Answered questions are shown to everyone. |
-| **Notifications** | Announcements and messages from the admin, with an unread count kept on the phone. Push notifications arrive even when the app is closed. |
-| **Schedule** | The Sunday class time and any changes to it. |
+| **Zema library (የዜማ ቤት)** | Hymns by type (ወረብ, መዝሙር, ቅዳሴ …), mode (ግዕዝ, ዕዝል, አራራይ) and season, with lyrics, text size, audio and notation sheets, plus favourites. |
+| **E-library (ቤተ መጻሕፍት)** | Books (PDF/EPUB), audio, video and documents to open, or download where allowed. |
+| **Quizzes** | Multiple-choice, true/false and short-answer quizzes, graded on the server. |
+| **Questions & answers** | Ask a question (with a photo or voice note); answered questions are shown to everyone. |
+| **Chat** | Text, photos and voice messages for all members. |
+| **Gatherings & attendance** | Upcoming and past gatherings with picture and description, and your own attendance rate. |
+| **Notifications** | Announcements and messages, with an unread count and phone push notifications. |
+| **Profile** | View and edit your details and photo, and turn on the weekly Sunday reminder. |
 
-### Admin app and website (username + password from `.env`)
-| Feature | What it does |
+### Roles
+| Role | Can |
 |---|---|
-| **Members** | Add a member with title (ዲ/ን, ቀ/ስ, መ/ር, or another typed title), name and phone number; other details are optional. Edit, delete, and keep a private note. |
-| **Gatherings** | Create, edit and delete gatherings: name, date and time, picture, description, place and who it is for. Saving sends a notification to the member app. |
-| **Attendance** | Mark each member present, late, excused or absent, or mark everyone left over as absent in one tap. |
-| **Attendance report** | Each member's attendance rate over 30 days, 3 months, 1 year or all time. |
-| **Posts** | Posters, photos, audio lessons and text. |
-| **Zema and e-library** | Add, edit and delete hymns and library items, with audio, notation, PDFs and covers. |
-| **Announcements and notifications** | Publish, pin and expire announcements, and send push notifications. |
-| **Questions** | Answer members' questions and choose which are shown. |
-| **Schedule and analytics** | Change the Sunday times, and see member statistics. |
+| Waiting (pending) | Only the "waiting for approval" screen. |
+| Member | Everything above. |
+| Teacher | Plus: make quizzes and their questions, answer and approve questions, upload posts, audio, zema and library files, announcements, gatherings and attendance. |
+| Admin | Plus: approve or reject new members and give them the member or teacher role, add, edit and delete members. |
+| Main admin (the `.env` admin) | Everything, including making or removing admins. |
 
-### Who can see what
-| | Can |
-|---|---|
-| Member app (no account) | Read content: posts, zema, library, gatherings, announcements, notifications to everyone, answered questions. Ask a question. It never sees the member list or attendance. |
-| Admin | Everything. |
+Every post and library item has two dropdowns: **who sees it** (all members, ordained
+deacons/priests only, or those not ordained) and **may it be downloaded** (in the app only,
+or download/offline allowed).
 
 These rules are enforced on the server, not only hidden in the app.
 
@@ -62,12 +59,12 @@ These rules are enforced on the server, not only hidden in the app.
 ## How it is built
 
 ```
- Member app + admin app (Expo)          Website (Next.js, admin)
+ Phone app (Expo)                       Website (Next.js)
         │                                        │
-        └──── HTTPS (+ token for the admin) ─────┘
+        └──────────── HTTPS + sign-in token ─────┘
                              │
                   Next.js API  (app/api/[...path])
-                  ├─ admin sign-in ...... lib/server/adminAuth.js, auth.js
+                  ├─ sign-in ............ googleAuth.js (members), adminAuth.js (.env admin), auth.js
                   ├─ permissions ........ lib/server/policies.js
                   ├─ table queries ...... lib/server/db.js
                   ├─ server functions ... lib/server/rpc.js (quiz grading, check-in, reports)
@@ -98,11 +95,9 @@ These rules are enforced on the server, not only hidden in the app.
   runs in a transaction and is checked *after* it happens, so a bad change is rolled back.
 - **Signed file links.** The server never handles file bytes. It checks the rules, then
   gives the app a link that works for a few minutes to upload to or download from R2.
-- **Two apps from one codebase.** `mobile/app.config.js` reads `APP_VARIANT` and gives the
-  admin app its own name, icon and Android package, so both can be installed side by side.
-  The screens check `IS_ADMIN_APP` (`mobile/src/lib/variant.js`).
-- **Public reads, admin writes.** A request without a token is the member app: the rules in
-  `policies.js` let it read content but never member details.
+- **Google sign-in done by the server.** `lib/server/googleAuth.js` runs the OAuth code
+  flow and sends the browser back to the website or to the app (`wuludeyared://auth/callback`)
+  with a token, so the phone never holds a Google secret.
 - **Ethiopian calendar.** `lib/ethiopianDate.js` converts dates and ages.
 - **Offline.** The app caches the last data it saw and saves audio lessons on the phone.
 
@@ -119,6 +114,7 @@ You need Node.js 20 or newer.
      `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
    - `SITE_URL`: the website's address
    - `ADMIN_USERNAME` and `ADMIN_PASSWORD`: the admin's sign-in (and optional `ADMIN_NAME`)
+   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: for members' Gmail sign-in (see below)
    - R2: `R2_ACCOUNT_ID`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`
 3. Create the tables: `npm run db:deploy` (already done for the current Prisma database)
 4. In Cloudflare R2, create the bucket and add a CORS rule that allows `GET` and `PUT`
@@ -126,8 +122,17 @@ You need Node.js 20 or newer.
 5. Run the website and API: `npm run dev`, then open http://localhost:3000
 6. Run the phone apps: put the website's address in `mobile/.env.local` as
    `EXPO_PUBLIC_API_URL=http://<your-computer's-IP>:3000`, then in `mobile` run
-   `npm start` (member app) or `npm run start:admin` (admin app) and scan the QR code with Expo Go.
+   `npm start` and scan the QR code with Expo Go. (Gmail sign-in needs a real build; in Expo Go
+   use the admin sign-in.)
 7. To deploy on Vercel, add the same variables from `.env` under Project → Settings → Environment Variables.
+
+**Gmail sign-in:** in [Google Cloud Console](https://console.cloud.google.com/apis/credentials),
+create an OAuth client ID of type *Web application*. Add the authorised redirect URI
+`https://wulude-yared-learning.vercel.app/api/auth/google/callback` (and
+`http://localhost:3000/api/auth/google/callback` for local testing). Put its client ID and
+secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (in `.env` and in Vercel), then redeploy.
+While the OAuth consent screen is in "Testing", add the members' Gmail addresses as test users,
+or publish it.
 
 **The admin:** set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` and restart the server.
 Changing the password there signs the admin out everywhere at the next sign-in.
@@ -148,15 +153,12 @@ The website and API run at **https://wulude-yared-learning.vercel.app** (Vercel 
 1. `npm run build`, then `npx next start -H 0.0.0.0 -p 3000`. The site is at
    `http://<your-computer's-IP>:3000` (find the IP with `ipconfig`). Allow Node.js through
    Windows Firewall when asked, or phones can't reach it.
-2. Build the two Android apps in Expo's cloud. In `mobile`, run `npx eas-cli login`, then:
+2. Build the Android app in Expo's cloud. In `mobile`, run `npx eas-cli login`, then:
    ```bash
-   npx eas-cli build -p android --profile member   # Wulude Yared (members)
-   npx eas-cli build -p android --profile admin    # Wulude Yared Admin
+   npx eas-cli build -p android --profile preview
    ```
-   Each gives a link to an APK. The website's address is built into the apps from
-   `mobile/eas.json` (`env.EXPO_PUBLIC_API_URL` in each profile), so rebuild if your
-   computer's IP changes. For a real release, deploy the website (for example to Vercel),
-   put its https address in the `production` and `production-admin` profiles and build those.
+   It gives a link to an APK. The website's address is built into the app from
+   `mobile/eas.json` (`env.EXPO_PUBLIC_API_URL`); it is the Vercel site now.
    (A local `gradlew` build on Windows fails on the 260-character path limit unless long
    paths are turned on.)
 3. Without Cloudflare R2 you can use the local file store from "Testing locally" by
@@ -216,10 +218,8 @@ legacy-supabase/     the old Supabase SQL, for reference only
 ```
 
 ## Known limits
-- Notifications reach phones that have the member app installed; members without a
+- Notifications reach members who have the app; members added by an admin without a
   phone are not notified.
-- The member app has no account, so anyone with it can read the content. Nothing private
-  (member names, phones, attendance) is ever sent to it.
-- Chat, quizzes and personal profiles are still in the code from the earlier version but
-  are hidden, since members no longer sign in.
+- If a member the admin added later signs in with Gmail themselves, they appear twice and
+  an admin should delete the older entry.
 - Phone push notifications need a real build (EAS), not Expo Go.

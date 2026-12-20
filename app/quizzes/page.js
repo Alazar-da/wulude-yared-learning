@@ -36,7 +36,7 @@ export default function QuizzesPage() {
         saveCache('home_member', m);
       }
 
-      if (m?.status === 'approved' || ['admin', 'main_admin', 'staff', 'teacher'].includes(m?.role)) {
+      if (m?.status === 'approved' || ['admin', 'main_admin', 'teacher'].includes(m?.role)) {
         const [qRes, aRes] = await Promise.all([
           api.from('quizzes').select('*').order('created_at', { ascending: false }),
           api
@@ -111,7 +111,7 @@ export default function QuizzesPage() {
     }
   }
 
-  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
+  const isStaff = ['admin', 'main_admin', 'teacher'].includes(me?.role);
   const canTakeQuiz = me?.status === 'approved' || isStaff;
 
   return (

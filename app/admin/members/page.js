@@ -166,7 +166,7 @@ export default function AdminMembersPage() {
         .eq('id', user.id)
         .maybeSingle();
 
-      if (!m || !['admin', 'main_admin', 'staff'].includes(m.role)) {
+      if (!m || !['admin', 'main_admin'].includes(m.role)) {
         router.replace('/');
         return;
       }
@@ -372,16 +372,16 @@ export default function AdminMembersPage() {
                       )}
                     </div>
 
-                    {me?.role === 'main_admin' && m.id !== me.id && (
+                    {['admin', 'main_admin'].includes(me?.role) && m.id !== me.id && m.role !== 'main_admin' && (me.role === 'main_admin' || m.role !== 'admin') && (
                       <select
+                        title="ሚና (Role)"
                         value={m.role || 'member'}
                         onChange={(e) => updateMember(m.id, { role: e.target.value })}
                         className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs bg-white font-semibold"
                       >
                         <option value="member">አባል (Member)</option>
                         <option value="teacher">መምህር (Teacher)</option>
-                        <option value="staff">ስታፍ (Staff)</option>
-                        <option value="admin">አድሚን (Admin)</option>
+                        {me.role === 'main_admin' && <option value="admin">አድሚን (Admin)</option>}
                       </select>
                     )}
                   </div>

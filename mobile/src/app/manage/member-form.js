@@ -277,7 +277,7 @@ export default function MemberFormScreen() {
   return (
     <View style={{ flex: 1 }}>
       <PageHeader title={id ? 'የአባል መረጃ ማስተካከያ' : 'አዲስ አባል መመዝገቢያ'} fallbackHref="/manage/members" />
-      <StaffGuard roles={['admin', 'main_admin', 'staff']}>
+      <StaffGuard roles={['admin', 'main_admin']}>
         <MemberForm />
       </StaffGuard>
     </View>

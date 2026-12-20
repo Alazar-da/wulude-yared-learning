@@ -45,12 +45,17 @@ export default function HomePage() {
           .maybeSingle();
 
         if (!m) {
-          if (active) router.replace('/login');
+          if (active) router.replace('/register');
           return;
         }
         if (m.status === 'rejected') {
           await api.auth.signOut();
           if (active) router.replace('/login');
+          return;
+        }
+        // new members wait for an admin's approval
+        if (m.status !== 'approved') {
+          if (active) router.replace('/pending');
           return;
         }
 
@@ -87,7 +92,7 @@ export default function HomePage() {
           saveCache('home_schedule', schedRes.data);
         }
 
-        const staff = ['admin', 'main_admin', 'staff', 'teacher'].includes(m.role);
+        const staff = ['admin', 'main_admin', 'teacher'].includes(m.role);
         if (staff) {
           const { count } = await api
             .from('members')
@@ -121,7 +126,7 @@ export default function HomePage() {
     );
   }
 
-  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(member?.role);
+  const isStaff = ['admin', 'main_admin', 'teacher'].includes(member?.role);
   const sundayIso = nextSchedule?.lesson_date || getNextSundayIso();
   const ethSundayDate = formatEthiopianDate(sundayIso, true);
   const ethSundayTime = formatEthiopianTime(nextSchedule?.start_time || '14:00:00');

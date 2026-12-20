@@ -3,20 +3,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/api/client';
 
-// The admin signs in with the username and password set in the server's .env
-// (ADMIN_USERNAME, ADMIN_PASSWORD). There is no sign-up and no Google sign-in;
-// members use the member app without signing in.
+// Members sign in with Google (Gmail), fill in the membership form and wait for an
+// admin's approval. The admin signs in with the username and password set in the
+// server's .env (ADMIN_USERNAME, ADMIN_PASSWORD).
 export default function LoginPage() {
   const api = useMemo(() => createClient(), []);
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    api.auth.getSession().then(({ data }) => data.session && router.replace('/admin'));
+    api.auth.getSession().then(({ data }) => data.session && router.replace('/'));
   }, [api, router]);
 
   async function onSubmit(e) {
@@ -42,11 +43,23 @@ export default function LoginPage() {
         <div className="bg-[#0F2042] px-6 py-6 text-center border-b-2 border-[#D4AF37]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/badge.png" alt="ውሉደ ያሬድ ዘ-ጃቴ" className="w-32 h-32 mx-auto" />
-          <h1 className="mt-3 text-xl font-bold text-[#D4AF37]">የአስተዳዳሪ መግቢያ</h1>
+          <h1 className="mt-3 text-xl font-bold text-[#D4AF37]">ውሉደ ያሬድ ዘ-ጃቴ</h1>
           <p className="mt-1 text-xs text-slate-200">የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል ዲያቆናት ማኅበር</p>
         </div>
         <form onSubmit={onSubmit} className="p-6 space-y-4">
           {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">{error}</div>}
+          <button
+            type="button"
+            onClick={() => api.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/` } })}
+            className="w-full py-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            G&nbsp;&nbsp; በGmail ይግቡ / ይመዝገቡ
+          </button>
+          <p className="text-xs text-slate-500 text-center">አዲስ አባል፡ ከገቡ በኋላ የአባልነት ቅጹን ይሞላሉ፤ አስተዳዳሪው ሲያጸድቅ መጠቀም ይጀምራሉ።</p>
+          <button type="button" onClick={() => setShowAdmin((v) => !v)} className="block mx-auto text-xs font-bold text-[#0F2042] underline">
+            {showAdmin ? '▲ የአስተዳዳሪ መግቢያን ዝጋ' : '🔐 የአስተዳዳሪ መግቢያ'}
+          </button>
+          {showAdmin && (<>
           <label className="block text-sm font-semibold text-slate-700">
             የተጠቃሚ ስም (Username)
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" className={`${field} mt-1`} />
@@ -63,7 +76,7 @@ export default function LoginPage() {
           <button disabled={loading} className="w-full py-3 rounded-xl bg-[#0F2042] text-[#D4AF37] font-bold disabled:opacity-60">
             {loading ? 'በመግባት ላይ...' : '🔐 ግባ'}
           </button>
-          <p className="text-xs text-center text-slate-500">የተጠቃሚ ስሙ እና የይለፍ ቃሉ በሰርቨሩ .env ፋይል ውስጥ ናቸው።</p>
+          </>)}
         </form>
       </div>
     </div>

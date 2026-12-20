@@ -47,18 +47,18 @@ export default function QuestionsScreen() {
   async function handleAsk() {
     setErr('');
     setMsg('');
-    if (!body.trim()) return;
+    if (!body.trim() || !me?.id) return;
     setSending(true);
     try {
       let filePath = null;
-      if (file && me?.id) {
+      if (file) {
         const isImg = (file.mimeType || '').startsWith('image/');
         const uri = isImg ? await compressImage(file.uri) : file.uri;
         filePath = `questions/${me.id}/${Date.now()}.${isImg ? 'jpg' : fileExt(file.name)}`;
         await uploadUri(uri, filePath, isImg ? 'image/jpeg' : file.mimeType);
       }
       const { error } = await api.from('questions').insert({
-        asker_id: me?.id || null, // the member app asks without an account
+        asker_id: me.id,
         body: body.trim(),
         file_path: filePath,
         approved: false,
@@ -66,7 +66,7 @@ export default function QuestionsScreen() {
       if (error) throw error;
       setBody('');
       setFile(null);
-      setMsg(me?.id ? 'ጥያቄዎ ተልኳል! መምህሩ ሲመልሱት እዚህ ይታያል።' : 'ጥያቄዎ ተልኳል! ሲመለስ ከስር ይታያል (ስምዎ አይታይም)።');
+      setMsg('ጥያቄዎ ተልኳል! መምህሩ ሲመልሱት እዚህ ይታያል።');
       await load();
     } catch (e) {
       setErr(e?.message || 'ጥያቄውን መላክ አልተቻለም።');
@@ -108,9 +108,9 @@ export default function QuestionsScreen() {
           <Notice msg={msg} err={err} />
           <Input multiline value={body} onChangeText={setBody} placeholder="ጥያቄዎን እዚህ ይጻፉ..." />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            {!!me?.id && <Pressable onPress={pickFile} style={{ backgroundColor: C.slate100, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: C.slate300 }}>
+            <Pressable onPress={pickFile} style={{ backgroundColor: C.slate100, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: C.slate300 }}>
               <Text style={{ fontSize: 12, fontWeight: '600', color: C.navy }}>📎 ፎቶ / ድምፅ አያይዝ (አማራጭ)</Text>
-            </Pressable>}
+            </Pressable>
             {file && (
               <Pressable onPress={() => setFile(null)}>
                 <Text style={{ fontSize: 12, color: '#047857' }} numberOfLines={1}>{file.name}  ✕</Text>

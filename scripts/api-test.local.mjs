@@ -3,8 +3,8 @@ import { createApiClient } from '../lib/apiClient.js';
 // LOCAL TESTING ONLY: permission checks against the dev server + seeded local database.
 //   node --env-file=.env.local scripts/seed-local.mjs --reset, npm run dev, then:
 //   node --env-file=.env.local scripts/api-test.local.mjs
-// Only the admin from .env can sign in now, so the seeded test accounts (teacher, member,
-// pending...) get a session token signed here with the same local AUTH_SECRET.
+// Members sign in with Google, which a script cannot do, so the seeded test accounts
+// (teacher, member, pending...) get a session token signed here with the same local AUTH_SECRET.
 const URL = 'http://localhost:3000';
 const PW = 'WyLocalTest-2026';
 let fails = 0;
@@ -119,13 +119,14 @@ ok('approved member gets approval notification', ((await pend.from('notification
 ok('chat insert', !(await mem.from('chat_messages').insert({ sender_id: mem.uid, body: 'selam' })).error);
 ok('staff post', !(await teacher.from('posts').insert({ author_id: teacher.uid, kind: 'text', title: 'T', audience: 'all' })).error);
 
-// sign-in: only the admin from .env; the member app reads without an account
+// sign-in: Google for members, .env username + password for the admin; nothing without signing in
 const anon = createApiClient({ url: URL, storage: memStore(), detectSessionInUrl: false });
 for (const r of ['auth/signup', 'auth/login', 'auth/recover']) {
   const res = await fetch(`${URL}/api/${r}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'member@test.local', password: PW }) });
   ok(`${r} is turned off`, res.status === 410);
 }
-ok('Google sign-in is turned off', (await fetch(`${URL}/api/auth/google`, { redirect: 'manual' })).status === 410);
+const gs = await fetch(`${URL}/api/auth/google?redirect_to=${encodeURIComponent(URL + '/')}`, { redirect: 'manual' });
+ok('Google sign-in starts (or says it is not set up)', [302, 307, 501].includes(gs.status), String(gs.status));
 ok('wrong admin password rejected', !!(await anon.auth.signInAdmin({ username: process.env.ADMIN_USERNAME, password: 'nope' })).error);
 ok('wrong admin username rejected', !!(await anon.auth.signInAdmin({ username: 'someone', password: process.env.ADMIN_PASSWORD })).error);
 const envAdmin = createApiClient({ url: URL, storage: memStore(), detectSessionInUrl: false });
@@ -136,24 +137,21 @@ ok('.env admin is main_admin', envMe.data?.role === 'main_admin' && envMe.data?.
 ok('.env admin sees all members', ((await envAdmin.from('members').select('id')).data || []).length >= 5);
 ok('password change is turned off', !!(await envAdmin.auth.updateUser?.({ password: 'x' }))?.error || (await fetch(`${URL}/api/auth/user`, { method: 'PUT', headers: { authorization: `Bearer ${al.data.session.access_token}`, 'content-type': 'application/json' }, body: '{"password":"newsecret1"}' })).status === 410);
 
-ok('member app sees no members', ((await anon.from('members').select('id')).data || []).length === 0);
-ok('member app sees no member list', ((await anon.from('members_public').select('id')).data || []).length === 0);
-ok('member app sees no attendance', ((await anon.from('attendance').select('member_id')).data || []).length === 0);
-ok('member app sees no chat', ((await anon.from('chat_messages').select('id')).data || []).length === 0);
-ok('member app cannot call quiz rpc', !!(await anon.rpc('get_quiz_questions', { p_quiz_id: '1' })).error);
-ok('member app sees gatherings', ((await anon.from('gatherings').select('id')).data || []).length >= 1);
-ok('member app sees announcements', ((await anon.from('announcements').select('id')).data || []).length >= 1);
-ok('member app sees zema', ((await anon.from('zema').select('id')).data || []).length >= 1);
-ok('member app sees posts', ((await anon.from('posts').select('id')).data || []).length >= 1);
-ok('member app sees messages to everyone', ((await anon.from('notifications').select('id')).data || []).length >= 1);
-ok('member app sees no personal messages', ((await anon.from('notifications').select('id').not('member_id', 'is', null)).data || []).length === 0);
-ok('member app cannot write content', !!(await anon.from('announcements').insert({ title: 'x', body: 'x', created_by: admin.uid })).error);
-ok('member app cannot mark attendance', !!(await anon.from('attendance').insert({ gathering_id: 1, member_id: mem.uid, status: 'present', method: 'admin', marked_by: admin.uid })).error);
-ok('member app asks a question', !(await anon.from('questions').insert({ asker_id: null, body: 'anon q', approved: false })).error);
-ok('member app cannot ask as someone else', !!(await anon.from('questions').insert({ asker_id: mem.uid, body: 'x', approved: false })).error);
-ok('member app question waits for approval', !((await anon.from('questions').select('body')).data || []).some((q) => q.body === 'anon q'));
-ok('member app registers push token', !(await anon.rpc('register_push_token', { p_token: 'ExponentPushToken[anon-test-1]', p_platform: 'android' })).error);
-ok('member app cannot upload', !!(await anon.storage.from('media').upload('gatherings/x.png', new Blob(['x'], { type: 'image/png' }), { contentType: 'image/png' })).error);
+ok('signed-out visitor sees no members', ((await anon.from('members').select('id')).data || []).length === 0);
+for (const t of ['posts', 'zema', 'library_items', 'gatherings', 'announcements', 'notifications', 'attendance', 'chat_messages'])
+  ok(`signed-out visitor sees no ${t}`, ((await anon.from(t).select('id')).data || []).length === 0);
+ok('signed-out visitor cannot ask a question', !!(await anon.from('questions').insert({ asker_id: null, body: 'anon q', approved: false })).error);
+ok('signed-out visitor cannot register push', !!(await anon.rpc('register_push_token', { p_token: 'ExponentPushToken[anon-test-1]', p_platform: 'android' })).error);
+ok('signed-out visitor cannot upload', !!(await anon.storage.from('media').upload('gatherings/x.png', new Blob(['x'], { type: 'image/png' }), { contentType: 'image/png' })).error);
+
+// roles: staff is gone; admins give member/teacher, only the main admin makes admins
+ok('staff role is rejected', !!(await main.from('members').update({ role: 'staff' }).eq('id', mem.uid)).error);
+ok('admin makes a member a teacher', !(await admin.from('members').update({ role: 'teacher' }).eq('id', mem.uid)).error);
+ok('admin makes them a member again', !(await admin.from('members').update({ role: 'member' }).eq('id', mem.uid)).error);
+ok('admin cannot make an admin', !!(await admin.from('members').update({ role: 'admin' }).eq('id', mem.uid)).error);
+await teacher.from('members').update({ role: 'teacher' }).eq('id', mem.uid);
+ok('teacher cannot change roles', (await admin.from('members').select('role').eq('id', mem.uid).single()).data?.role === 'member');
+ok('teacher makes a quiz', !(await teacher.from('quizzes').insert({ title: 'Teacher quiz', created_by: teacher.uid })).error);
 ok('member sees only own member row', ((await mem.from('members').select('id')).data || []).length === 1);
 const file = await fetch(sig.data.signedUrl);
 ok('signed link downloads the uploaded file', (await file.text()).startsWith('%PDF'));

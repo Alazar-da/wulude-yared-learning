@@ -61,7 +61,7 @@ function MembersList() {
   function canDelete(m) {
     if (m.id === me?.id || m.role === 'main_admin') return false;
     if (me?.role === 'main_admin') return true;
-    return isAdminRole(me?.role) && ['member', 'teacher', 'staff'].includes(m.role || 'member');
+    return isAdminRole(me?.role) && ['member', 'teacher'].includes(m.role || 'member');
   }
 
   async function remove(m) {
@@ -169,7 +169,7 @@ function MembersList() {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, borderTopColor: C.slate100, paddingTop: 8 }}>
                   <View style={{ flexDirection: 'row', gap: 8 }}>
                     {m.status !== 'approved' ? (
-                      <Button small variant="success" title={`✅ ${m.status === 'rejected' ? 'መልሰህ አጽድቅ' : 'አጽድቅ'}`} onPress={() => update(m.id, { status: 'approved' })} />
+                      <Button small variant="success" title={`✅ ${m.status === 'rejected' ? 'መልሰህ አጽድቅ' : 'አጽድቅ'}${m.role === 'teacher' ? ' (መምህር)' : ''}`} onPress={() => update(m.id, { status: 'approved' })} />
                     ) : (
                       <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: C.greenBg, borderWidth: 1, borderColor: C.greenBorder }}>
                         <Text style={{ fontSize: 12, fontWeight: '700', color: C.greenText }}>✅ የጸደቀ አባል</Text>
@@ -177,18 +177,20 @@ function MembersList() {
                     )}
                     {m.status === 'pending' && <Button small variant="danger" title="❌ ውድቅ" onPress={() => update(m.id, { status: 'rejected' })} />}
                   </View>
-                  {me?.role === 'main_admin' && m.id !== me.id && (
-                    <Select
-                      style={{ minWidth: 150, paddingVertical: 6 }}
-                      value={m.role || 'member'}
-                      onChange={(role) => update(m.id, { role })}
-                      options={[
-                        { value: 'member', label: 'አባል (Member)' },
-                        { value: 'teacher', label: 'መምህር (Teacher)' },
-                        { value: 'staff', label: 'ስታፍ (Staff)' },
-                        { value: 'admin', label: 'አድሚን (Admin)' },
-                      ]}
-                    />
+                  {isAdminRole(me?.role) && m.id !== me.id && m.role !== 'main_admin' && (me.role === 'main_admin' || m.role !== 'admin') && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={{ fontSize: 12, color: C.slate600 }}>ሚና፡</Text>
+                      <Select
+                        style={{ minWidth: 150, paddingVertical: 6 }}
+                        value={m.role || 'member'}
+                        onChange={(role) => update(m.id, { role })}
+                        options={[
+                          { value: 'member', label: 'አባል (Member)' },
+                          { value: 'teacher', label: 'መምህር (Teacher)' },
+                          ...(me.role === 'main_admin' ? [{ value: 'admin', label: 'አድሚን (Admin)' }] : []),
+                        ]}
+                      />
+                    </View>
                   )}
                 </View>
               </Card>
@@ -203,7 +205,7 @@ export default function AdminMembersScreen() {
   return (
     <View style={{ flex: 1 }}>
       <PageHeader title="የአባላት አስተዳደር" subtitle="ማጽደቅ፣ መመዝገብ፣ ማስተካከል፣ ማጥፋት" fallbackHref="/admin" />
-      <StaffGuard roles={['admin', 'main_admin', 'staff']}>
+      <StaffGuard roles={['admin', 'main_admin']}>
         <MembersList />
       </StaffGuard>
     </View>

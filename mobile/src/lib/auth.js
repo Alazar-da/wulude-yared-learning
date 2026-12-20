@@ -85,7 +85,7 @@ export function AuthProvider({ children }) {
     loading,
     memberChecked,
     memberMissing,
-    refreshMember: () => refreshMember(session?.user?.id),
+    refreshMember: (id) => refreshMember((typeof id === 'string' && id) || api.auth.currentUserId?.() || session?.user?.id),
     signOut,
   };
 

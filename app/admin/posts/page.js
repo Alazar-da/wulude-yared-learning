@@ -75,7 +75,7 @@ export default function AdminPostsPage() {
         .select('id, role')
         .eq('id', user.id)
         .maybeSingle();
-      if (!m || !['admin', 'main_admin', 'staff', 'teacher'].includes(m.role)) {
+      if (!m || !['admin', 'main_admin', 'teacher'].includes(m.role)) {
         router.replace('/');
         return;
       }
@@ -302,38 +302,19 @@ export default function AdminPostsPage() {
             </select>
           </div>
 
-          {/* ግልጽ የማውረድ ON/OFF ቁልፍ */}
-          <button
-            type="button"
-            onClick={() => setAllowDownload((v) => !v)}
-            className={`w-full p-3.5 rounded-xl border-2 text-left flex items-center justify-between gap-3 transition ${
-              allowDownload
-                ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                : 'bg-slate-50 border-slate-300 text-slate-800'
-            }`}
-          >
-            <div>
-              <span className="text-sm font-bold block">
-                {allowDownload
-                  ? '✅ ማውረድ / Offline ተፈቅዷል (ON)'
-                  : '🔒 በአፑ ውስጥ ብቻ (ማውረድ OFF)'}
-              </span>
-              <span className="text-xs opacity-80">
-                {allowDownload
-                  ? 'አባላት ይህን ፋይል ወደ ስልካቸው ማውረድ እና ያለ ኢንተርኔት መስማት ይችላሉ'
-                  : 'አባላት ማውረድ አይችሉም — በመተግበሪያው ውስጥ ብቻ ይመለከታሉ/ያዳምጣሉ'}
-              </span>
-            </div>
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${
-                allowDownload
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-slate-300 text-slate-800'
-              }`}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              ማውረድ ይፈቀድ?
+            </label>
+            <select
+              value={allowDownload ? 'yes' : 'no'}
+              onChange={(e) => setAllowDownload(e.target.value === 'yes')}
+              className="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 bg-white text-sm"
             >
-              {allowDownload ? 'ON' : 'OFF'}
-            </span>
-          </button>
+              <option value="no">🔒 በአፑ ውስጥ ብቻ (ማውረድ አይቻልም)</option>
+              <option value="yes">⬇️ ማውረድ / Offline ይቻላል</option>
+            </select>
+          </div>
 
           <button
             type="submit"

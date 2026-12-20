@@ -349,7 +349,7 @@ export default function ChatPage() {
     }
   }
 
-  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
+  const isStaff = ['admin', 'main_admin', 'teacher'].includes(me?.role);
 
   return (
     <div className="min-h-screen bg-[#ece8dd] flex flex-col pb-32">

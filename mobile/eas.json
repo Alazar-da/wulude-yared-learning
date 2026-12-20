@@ -3,39 +3,18 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "member": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "APP_VARIANT": "member",
-        "EXPO_PUBLIC_API_URL": "https://wulude-yared-learning.vercel.app"
-      }
-    },
-    "admin": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "APP_VARIANT": "admin",
-        "EXPO_PUBLIC_API_URL": "https://wulude-yared-learning.vercel.app"
-      }
-    },
     "preview": {
-      "extends": "member"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://wulude-yared-learning.vercel.app"
+      }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://wulude-yared-learning.vercel.app"
-      }
-    },
-    "production-admin": {
-      "autoIncrement": true,
-      "env": {
-        "APP_VARIANT": "admin",
         "EXPO_PUBLIC_API_URL": "https://wulude-yared-learning.vercel.app"
       }
     }

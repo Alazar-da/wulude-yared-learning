@@ -107,7 +107,7 @@ export default function QuestionsPage() {
     }
   }
 
-  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
+  const isStaff = ['admin', 'main_admin', 'teacher'].includes(me?.role);
 
   return (
     <div className="min-h-screen bg-[#f6f4ee] pb-24">

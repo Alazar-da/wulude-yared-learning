@@ -224,7 +224,7 @@ export default function ProfilePage() {
     router.replace('/login');
   }
 
-  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(member?.role);
+  const isStaff = ['admin', 'main_admin', 'teacher'].includes(member?.role);
 
   return (
     <div className="min-h-screen bg-[#f6f4ee] pb-24">

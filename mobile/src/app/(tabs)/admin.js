@@ -1,9 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
-import { api, isStaffRole } from '../../lib/api';
+import { api, isAdminRole, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { IS_ADMIN_APP } from '../../lib/variant';
 import { C } from '../../lib/theme';
 import { PageHeader, Screen } from '../../components/ui';
 import { displayName } from '../../lib/options';
@@ -31,11 +30,11 @@ export default function AdminHub() {
     }, [])
   );
 
-  if (!isStaffRole(member?.role)) return <Redirect href={IS_ADMIN_APP ? '/login' : '/'} />;
+  if (!isStaffRole(member?.role)) return <Redirect href="/" />;
 
   const cards = [
-    { href: '/manage/members', icon: '👥', title: 'የአባላት አስተዳደር', desc: 'አዲስ መመዝገብ (ማዕረግ፣ ስም፣ ስልክ)፣ ማስተካከል፣ ማጥፋት', badge: `${stats.total}` },
-    { href: '/manage/member-form', icon: '➕', title: 'አዲስ አባል መዝግብ', desc: 'ማዕረግ፣ ሙሉ ስም እና ስልክ ቁጥር', badge: null },
+    { href: '/manage/members', icon: '👥', title: 'የአባላት ማጽደቂያ እና አስተዳደር', desc: 'አዲስ ተመዝጋቢዎችን ያጽድቁ፣ ሚና ይስጡ፣ ያስተካክሉ', badge: stats.pending > 0 ? `${stats.pending} አዲስ` : `${stats.total}`, admin: true },
+    { href: '/manage/member-form', icon: '➕', title: 'አዲስ አባል መዝግብ', desc: 'ማዕረግ፣ ሙሉ ስም እና ስልክ ቁጥር', badge: null, admin: true },
     { href: '/manage/posts', icon: '🖼️', title: 'አዲስ ልጥፍ / ፖስተር / ድምፅ', desc: 'ፖስተር፣ ፎቶ ወይም የድምፅ ትምህርት ይልቀቁ', badge: `${stats.posts}` },
     { href: '/manage/gatherings', icon: '🤝', title: 'ስብሰባዎች እና መገኘት', desc: 'ስብሰባ ፍጠር (ቀን፣ ምስል፣ መግለጫ)፣ መገኘት ያዝ', badge: null },
     { href: '/manage/attendance-report', icon: '📊', title: 'የመገኘት ሪፖርት', desc: 'የእያንዳንዱ አባል የመገኘት መጠን', badge: null },
@@ -43,6 +42,7 @@ export default function AdminHub() {
     { href: '/manage/notify', icon: '🔔', title: 'ማሳወቂያ መላኪያ', desc: 'አጭር መልዕክት ወደ አባላት ስልክ', badge: null },
     { href: '/manage/zema', icon: '🎼', title: 'የዜማ ቤት', desc: 'ዜማ፣ ግጥም፣ ድምፅ እና ምልክት ይጨምሩ', badge: null },
     { href: '/manage/library', icon: '📚', title: 'ቤተ መጻሕፍት', desc: 'መጻሕፍት፣ ድምፆች፣ ቪዲዮ እና ሰነዶች ይጫኑ', badge: null },
+    { href: '/manage/quizzes', icon: '📝', title: 'ፈተና መፍጠሪያ', desc: 'ምርጫ፣ እውነት/ሐሰት እና አጭር መልስ ያዘጋጁ', badge: `${stats.quizzes}` },
     { href: '/manage/analytics', icon: '📊', title: 'የማኅበሩ ትንታኔ (Analytics)', desc: 'የአባላት ስብጥር፣ ተሰጥኦ እና እንቅስቃሴ', badge: `${stats.total} አባላት` },
     { href: '/schedule', icon: '🗓️', title: 'የመርሐ ግብር ማስተካከያ', desc: 'የእሑድ ሰዓታት እና ልዩ መርሐ ግብሮችን ይጨምሩ', badge: null },
     { href: '/questions', icon: '❓', title: 'ጥያቄዎችን መመለሻ', desc: 'ከአባላት የቀረቡ ጥያቄዎችን ይመልሱ', badge: null },
@@ -67,7 +67,7 @@ export default function AdminHub() {
         }
       />
       <Screen>
-        {cards.map((c) => (
+        {cards.filter((c) => !c.admin || isAdminRole(member?.role)).map((c) => (
           <Pressable
             key={c.href}
             onPress={() => router.push(c.href)}

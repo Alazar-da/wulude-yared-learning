@@ -71,6 +71,21 @@ export function Toggle({ value, onChange, on, off, desc }) {
   );
 }
 
+export const DOWNLOAD_OPTIONS = [
+  { value: 'no', label: '🔒 በአፑ ውስጥ ብቻ (ማውረድ አይቻልም)' },
+  { value: 'yes', label: '⬇️ ማውረድ / Offline ይቻላል' },
+];
+
+// ሁለተኛው መምረጫ፡ አባላት ፋይሉን ወደ ስልካቸው ማውረድ ይችላሉ ወይስ በአፑ ውስጥ ብቻ?
+export function DownloadSelect({ value, onChange }) {
+  return (
+    <View>
+      <Label>ማውረድ ይፈቀድ?</Label>
+      <Select value={value ? 'yes' : 'no'} onChange={(v) => onChange(v === 'yes')} options={DOWNLOAD_OPTIONS} />
+    </View>
+  );
+}
+
 export function AudienceSelect({ value, onChange }) {
   return (
     <View>

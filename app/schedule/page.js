@@ -99,7 +99,7 @@ export default function SchedulePage() {
     }
   }
 
-  const isStaff = ['admin', 'main_admin', 'staff', 'teacher'].includes(me?.role);
+  const isStaff = ['admin', 'main_admin', 'teacher'].includes(me?.role);
   const isAdmin = ['admin', 'main_admin'].includes(me?.role);
 
   return (

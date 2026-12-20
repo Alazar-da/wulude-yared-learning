@@ -47,7 +47,7 @@ export default function AdminQuizzesPage() {
         .select('id, role')
         .eq('id', user.id)
         .maybeSingle();
-      if (!m || !['admin', 'main_admin', 'staff', 'teacher'].includes(m.role)) {
+      if (!m || !['admin', 'main_admin', 'teacher'].includes(m.role)) {
         router.replace('/');
         return;
       }

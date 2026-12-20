@@ -46,7 +46,7 @@ export default function AdminAnalyticsPage() {
         .eq('id', user.id)
         .maybeSingle();
 
-      if (!me || !['admin', 'main_admin', 'staff', 'teacher'].includes(me.role)) {
+      if (!me || !['admin', 'main_admin', 'teacher'].includes(me.role)) {
         router.replace('/');
         return;
       }

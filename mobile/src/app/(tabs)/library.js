@@ -3,7 +3,6 @@ import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { IS_ADMIN_APP } from '../../lib/variant';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatBytes } from '../../lib/files';
 import { ZEMA_CATEGORIES, ZEMA_MODES, LIBRARY_KINDS, labelOf, kindInfo, getFavorites } from '../../lib/library';
@@ -27,8 +26,7 @@ export default function LibraryScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const isStaff = isStaffRole(member?.role);
-  // the member app has no account and may always read
-  const allowed = !IS_ADMIN_APP || member?.status === 'approved' || isStaff;
+  const allowed = member?.status === 'approved' || isStaff;
 
   const load = useCallback(async () => {
     if (!online || !allowed) return;

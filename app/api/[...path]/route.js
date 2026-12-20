@@ -5,8 +5,8 @@
 //   POST /api/storage/download-url  signed download link
 //   POST /api/storage/remove
 //   POST /api/auth/admin-login      the admin's username + password from .env
+//   GET  /api/auth/google  ->  Google  ->  /api/auth/google/callback   (members, Gmail)
 //   GET  /api/auth/user             who is signed in (and a fresh session)
-//   Without a session the API is read-only public content, for the member app.
 import { NextResponse } from 'next/server';
 import { userFromRequest } from '../../../lib/server/auth';
 import { buildContext } from '../../../lib/server/policies';
@@ -14,6 +14,7 @@ import { runQuery } from '../../../lib/server/db';
 import { runRpc } from '../../../lib/server/rpc';
 import { signUpload, signDownload, removeFiles } from '../../../lib/server/storage';
 import { adminSignIn } from '../../../lib/server/adminAuth';
+import { googleStart, googleCallback } from '../../../lib/server/googleAuth';
 import { publicUser, issueSession } from '../../../lib/server/auth';
 
 export const runtime = 'nodejs';
@@ -52,14 +53,16 @@ async function handle(req, { params }) {
 
   try {
     // ---------- sign-in (no session needed) ----------
-    // Only the admin signs in, with the username and password from .env.
-    // Sign-up, email login, password reset and Google sign-in are switched off.
+    // Members sign in with Google; the admin with the username and password from .env.
+    // Email sign-up, email login and password reset are switched off.
     if (route === 'auth/admin-login' && req.method === 'POST') {
       const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'local';
       return json(await adminSignIn(body, ip));
     }
-    if (['auth/signup', 'auth/login', 'auth/recover', 'auth/google', 'auth/google/callback'].includes(route))
-      return json({ error: { message: 'Sign-up and member sign-in are turned off. Only the admin signs in.', code: 'disabled' } }, 410);
+    if (route === 'auth/google' && req.method === 'GET') return NextResponse.redirect(await googleStart(new URL(req.url)));
+    if (route === 'auth/google/callback' && req.method === 'GET') return NextResponse.redirect(await googleCallback(new URL(req.url)));
+    if (['auth/signup', 'auth/login', 'auth/recover'].includes(route))
+      return json({ error: { message: 'Email sign-up and sign-in are turned off. Members sign in with Google.', code: 'disabled' } }, 410);
     if (route === 'health') return json({ ok: true });
 
     const user = await userFromRequest(req);
@@ -68,7 +71,7 @@ async function handle(req, { params }) {
       return json({ user: publicUser(user), session: await issueSession(user) });
     }
     if (route === 'auth/user' && req.method === 'PUT')
-      return json({ error: { message: 'The admin password is set in .env (ADMIN_PASSWORD).', code: 'disabled' } }, 410);
+      return json({ error: { message: 'Passwords are not used: members sign in with Google, the admin with .env (ADMIN_PASSWORD).', code: 'disabled' } }, 410);
 
     const ctx = await buildContext(user);
     if (route === 'db' && req.method === 'POST') return json(await runQuery(ctx, body));

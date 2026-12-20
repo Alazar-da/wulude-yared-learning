@@ -36,6 +36,6 @@ export async function signedUrl(path, seconds = 3600, bucket = MEDIA_BUCKET) {
   }
 }
 
-export const STAFF_ROLES = ['admin', 'main_admin', 'staff', 'teacher'];
+export const STAFF_ROLES = ['admin', 'main_admin', 'teacher'];
 export const isStaffRole = (role) => STAFF_ROLES.includes(role);
 export const isAdminRole = (role) => ['admin', 'main_admin'].includes(role);

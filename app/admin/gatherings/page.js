@@ -6,7 +6,7 @@ import { formatEthiopianDate, formatEthiopianTime } from '../../../lib/ethiopian
 import PageHeader from '../../../components/PageHeader';
 import BottomNav from '../../../components/BottomNav';
 
-const STAFF = ['admin', 'main_admin', 'staff', 'teacher'];
+const STAFF = ['admin', 'main_admin', 'teacher'];
 const KINDS = [
   { value: 'sunday_class', label: '📖 የእሑድ ትምህርት' },
   { value: 'zema_practice', label: '🎼 የዜማ ልምምድ' },

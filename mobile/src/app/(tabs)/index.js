@@ -4,7 +4,6 @@ import { Link } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, isStaffRole } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { IS_ADMIN_APP } from '../../lib/variant';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate, formatEthiopianTime, getNextSundayIso } from '../../lib/ethiopianDate';
 import { C } from '../../lib/theme';
@@ -99,7 +98,7 @@ export default function HomeScreen() {
                 <Text style={{ color: C.gold, fontSize: 12, fontWeight: '700' }}>📅 መርሐ ግብር</Text>
               </Pressable>
             </Link>
-            <Link href={IS_ADMIN_APP ? '/notifications' : '/alerts'} asChild>
+            <Link href="/notifications" asChild>
               <Pressable accessibilityLabel="ማሳወቂያዎች" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.1)', borderWidth: 1, borderColor: 'rgba(212,175,55,0.5)', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontSize: 17 }}>🔔</Text>
                 {unread > 0 && (
@@ -152,12 +151,12 @@ export default function HomeScreen() {
           </Pressable>
         </Link>
 
-        <Link href={IS_ADMIN_APP ? '/manage/gatherings' : '/events'} asChild>
+        <Link href="/gatherings" asChild>
           <Pressable style={{ borderRadius: 16, backgroundColor: C.navy, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text style={{ fontSize: 20 }}>🤝</Text>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: C.gold }}>ስብሰባዎች</Text>
-              <Text style={{ fontSize: 12, color: C.slate200 }}>የሚመጡ ስብሰባዎች እና መርሐ ግብሮች</Text>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: C.gold }}>ስብሰባዎች እና መገኘት</Text>
+              <Text style={{ fontSize: 12, color: C.slate200 }}>የሚመጡ ስብሰባዎች እና የመገኘት ታሪክዎ</Text>
             </View>
             <Text style={{ color: C.gold, fontWeight: '700' }}>→</Text>
           </Pressable>

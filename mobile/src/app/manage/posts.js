@@ -7,6 +7,7 @@ import { compressImage, uploadUri, fileExt } from '../../lib/files';
 import { C } from '../../lib/theme';
 import { Button, Card, Input, Label, Notice, PageHeader, Screen, Select } from '../../components/ui';
 import StaffGuard from '../../components/StaffGuard';
+import { AudienceSelect, DownloadSelect } from '../../components/AdminForm';
 
 const KINDS = [
   { key: 'poster', label: '📢 ፖስተር (Auto-Slide)', desc: 'ከላይ ራሱ የሚዞር ባነር (16:9)' },
@@ -130,37 +131,8 @@ function PostsForm() {
           </View>
         )}
 
-        <View>
-          <Label>ለማን ይታይ?</Label>
-          <Select
-            value={audience}
-            onChange={setAudience}
-            options={[
-              { value: 'all', label: 'ለሁሉም አባላት' },
-              { value: 'ordained', label: 'ዲቁና/ክህነት ላላቸው ብቻ' },
-              { value: 'not_ordained', label: 'ዲቁና ለሌላቸው ብቻ' },
-            ]}
-          />
-        </View>
-
-        <Pressable
-          onPress={() => setAllowDownload((v) => !v)}
-          style={{ padding: 14, borderRadius: 12, borderWidth: 2, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: allowDownload ? C.greenBg : C.slate50, borderColor: allowDownload ? '#10b981' : C.slate300 }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 13, fontWeight: '700', color: allowDownload ? '#064e3b' : '#1e293b' }}>
-              {allowDownload ? '✅ ማውረድ / Offline ተፈቅዷል (ON)' : '🔒 በአፑ ውስጥ ብቻ (ማውረድ OFF)'}
-            </Text>
-            <Text style={{ fontSize: 12, opacity: 0.8 }}>
-              {allowDownload
-                ? 'አባላት ይህን ፋይል ወደ ስልካቸው ማውረድ እና ያለ ኢንተርኔት መስማት ይችላሉ'
-                : 'አባላት ማውረድ አይችሉም — በመተግበሪያው ውስጥ ብቻ ይመለከታሉ/ያዳምጣሉ'}
-            </Text>
-          </View>
-          <View style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: allowDownload ? C.green : C.slate300 }}>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: allowDownload ? C.white : '#1e293b' }}>{allowDownload ? 'ON' : 'OFF'}</Text>
-          </View>
-        </Pressable>
+        <AudienceSelect value={audience} onChange={setAudience} />
+        {kind !== 'text' && <DownloadSelect value={allowDownload} onChange={setAllowDownload} />}
 
         <Button title={submitting ? 'በመጫን ላይ... እባክዎ ይጠብቁ' : '🚀 ልጥፉን አሁን ልቀቅ'} onPress={handleSubmit} loading={submitting} />
       </Card>
