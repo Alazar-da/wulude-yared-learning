@@ -84,7 +84,7 @@ These rules are enforced on the server, not only hidden in the app.
 | Website | Next.js 16, React 19, Tailwind CSS | `app/`, `components/` |
 | API | Next.js route handler (one catch-all route) | `app/api/[...path]/route.js` |
 | Database | PostgreSQL on Prisma Postgres, Prisma ORM 7 | `prisma/` |
-| Files | Cloudflare R2 (S3-compatible) | `lib/server/storage.js` |
+| Files | Vercel Blob (private) on Vercel; Cloudflare R2 or any S3 service otherwise | `lib/server/storage.js` |
 | Admin sign-in | Username and password from `.env`, JWT tokens (`jose`) | `lib/server/adminAuth.js`, `auth.js` |
 | Push | Expo push notifications | `lib/server/push.js`, `mobile/src/lib/push.js` |
 
@@ -132,6 +132,17 @@ You need Node.js 20 or newer.
 **The admin:** set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env` and restart the server.
 Changing the password there signs the admin out everywhere at the next sign-in.
 After 5 wrong tries the sign-in waits 15 minutes.
+
+### The live site on Vercel
+The website and API run at **https://wulude-yared-learning.vercel.app** (Vercel project
+`wulude-yared-learning`, code in https://github.com/Alazar-da/wulude-yared-learning).
+- Settings are under Vercel → Project → Settings → Environment Variables: `DATABASE_URL`,
+  `AUTH_SECRET`, `SITE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_NAME`, and
+  `BLOB_READ_WRITE_TOKEN` (added by the Blob store). After changing one, redeploy.
+- Uploaded files go to a private **Vercel Blob** store, through short-lived signed links.
+- Deploy again with `npx vercel deploy --prod` in the project folder, or by pushing to `main`
+  once the GitHub repo is connected to the Vercel project.
+- The phone app builds in `mobile/eas.json` already point at this address.
 
 ### Run it on your computer and phone (same Wi-Fi)
 1. `npm run build`, then `npx next start -H 0.0.0.0 -p 3000`. The site is at

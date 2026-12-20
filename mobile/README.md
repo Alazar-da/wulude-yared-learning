@@ -23,8 +23,8 @@ data in Prisma Postgres and files in Cloudflare R2. Setup of the server is in `.
 ```bash
 cd mobile
 npm install
-# the website's address (your computer's IP on the Wi-Fi, see `ipconfig`):
-echo EXPO_PUBLIC_API_URL=http://192.168.1.20:3000 > .env.local
+# the website's address (the live site, or http://<your-computer's-IP>:3000 for a local one):
+echo EXPO_PUBLIC_API_URL=https://wulude-yared-learning.vercel.app > .env.local
 npm start            # member app;  npm run start:admin for the admin app
 ```
 
