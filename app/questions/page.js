@@ -108,6 +108,17 @@ export default function QuestionsPage() {
   }
 
   const isStaff = ['admin', 'main_admin', 'teacher'].includes(me?.role);
+  const isAdmin = ['admin', 'main_admin'].includes(me?.role);
+
+  // admins can delete any question, with its answer and files
+  async function handleDelete(q) {
+    if (!window.confirm('ይህ ጥያቄ ከመልሱ ጋር ይጥፋ? ሊመለስ አይችልም።')) return;
+    const { error } = await api.from('questions').delete().eq('id', q.id);
+    if (error) return setErr(error.message || 'ማጥፋት አልተቻለም።');
+    const files = [q.file_path, q.answer_file_path].filter(Boolean);
+    if (files.length) await api.storage.from('media').remove(files).catch(() => {});
+    await loadQuestions();
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f4ee] pb-24">
@@ -247,6 +258,13 @@ export default function QuestionsPage() {
                         ✍️ {q.answer ? 'መልሱን አስተካክል' : 'መልስ ስጥ'}
                       </button>
                     )}
+                  </div>
+                )}
+                {isAdmin && (
+                  <div className="flex justify-end">
+                    <button type="button" onClick={() => handleDelete(q)} className="text-xs font-bold text-red-600 hover:underline">
+                      🗑️ አጥፋ
+                    </button>
                   </div>
                 )}
               </div>

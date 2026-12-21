@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { api, isStaffRole } from '../../lib/api';
+import { api, isAdminRole, isStaffRole, MEDIA_BUCKET } from '../../lib/api';
+import { removeFiles } from '../../components/AdminForm';
 import { useAuth } from '../../lib/auth';
 import { loadCache, saveCache } from '../../lib/offlineCache';
 import { formatEthiopianDate } from '../../lib/ethiopianDate';
 import { uploadUri, fileExt, compressImage } from '../../lib/files';
 import { C } from '../../lib/theme';
-import { Button, Card, Empty, H, Input, Notice, PageHeader, Screen } from '../../components/ui';
+import { Button, Card, Empty, H, Input, Notice, PageHeader, Screen, confirmAsync } from '../../components/ui';
 import MediaView from '../../components/MediaView';
 import { useNetwork } from '../../components/OfflineBanner';
 
@@ -25,6 +26,19 @@ export default function QuestionsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const isStaff = isStaffRole(me?.role);
+  const isAdmin = isAdminRole(me?.role);
+
+  // አስተዳዳሪው ማንኛውንም ጥያቄ (ከመልሱ እና ከተያያዙ ፋይሎች ጋር) ማጥፋት ይችላል
+  async function handleDelete(q) {
+    setErr('');
+    setMsg('');
+    if (!(await confirmAsync('ይህ ጥያቄ ከመልሱ ጋር ይጥፋ? ሊመለስ አይችልም።', 'አጥፋ'))) return;
+    const { error } = await api.from('questions').delete().eq('id', q.id);
+    if (error) return setErr(error.message || 'ማጥፋት አልተቻለም።');
+    await removeFiles(MEDIA_BUCKET, [q.file_path, q.answer_file_path]);
+    setQuestions((prev) => prev.filter((x) => x.id !== q.id));
+    setMsg('ጥያቄው ተሰርዟል።');
+  }
 
   const load = useCallback(async () => {
     if (!online) return;
@@ -163,6 +177,11 @@ export default function QuestionsScreen() {
                     </Text>
                   </Pressable>
                 ))}
+              {isAdmin && (
+                <Pressable onPress={() => handleDelete(q)} style={{ alignSelf: 'flex-end' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: C.red }}>🗑️ አጥፋ</Text>
+                </Pressable>
+              )}
             </Card>
           ))
         )}

@@ -175,6 +175,22 @@ export default function AdminMembersPage() {
     })();
   }, [api, router]);
 
+  function canDelete(m) {
+    if (m.id === me?.id || m.role === 'main_admin') return false;
+    if (me?.role === 'main_admin') return true;
+    return me?.role === 'admin' && ['member', 'teacher'].includes(m.role || 'member');
+  }
+
+  async function deleteMember(m) {
+    setErr('');
+    setMsg('');
+    if (!confirm(`"${m.full_name}" ከአባላት ዝርዝር ሙሉ በሙሉ ይጥፋ? የመገኘት መዝገቡና የፈተና ውጤቱም አብሮ ይጠፋል። ይህ ሊመለስ አይችልም።`)) return;
+    const { error } = await api.from('members').delete().eq('id', m.id);
+    if (error) return setErr(error.message || 'ማጥፋት አልተቻለም።');
+    setMembers((prev) => prev.filter((x) => x.id !== m.id));
+    setMsg('አባሉ ተሰርዟል።');
+  }
+
   async function updateMember(id, patch) {
     setErr('');
     setMsg('');
@@ -330,6 +346,17 @@ export default function AdminMembersPage() {
                         <div><span className="text-slate-500">የተመዘገበበት ቀን:</span> <b>{formatEthiopianDate(m.created_at, false)}</b></div>
                       </div>
 
+                      {canDelete(m) && (
+                        <div className="pt-2 border-t border-slate-200 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => deleteMember(m)}
+                            className="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-bold"
+                          >
+                            🗑️ አባሉን አጥፋ
+                          </button>
+                        </div>
+                      )}
                       {/* የጸደቀ አባልን በስህተት እንዳይነካ ውድቅ/ማገጃ በዝርዝር ውስጥ ብቻ */}
                       {m.status === 'approved' && m.id !== me?.id && (
                         <div className="pt-2 border-t border-slate-200 flex justify-end">
