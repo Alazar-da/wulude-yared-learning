@@ -344,6 +344,16 @@
     "optional": false,
     "native": null
    },
+   "notifications_on": {
+    "type": "Boolean",
+    "optional": true,
+    "native": null
+   },
+   "notifications_checked_at": {
+    "type": "DateTime",
+    "optional": true,
+    "native": "Timestamptz"
+   },
    "school_level": {
     "type": "String",
     "optional": true,

@@ -22,6 +22,7 @@ export async function registerForPush() {
     }
     const { status: existing } = await Notifications.getPermissionsAsync();
     const status = existing === 'granted' ? existing : (await Notifications.requestPermissionsAsync()).status;
+    api.rpc('set_notification_status', { p_on: status === 'granted' }).catch(() => {});
     if (status !== 'granted') return null;
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
@@ -36,6 +37,17 @@ export async function registerForPush() {
     return token;
   } catch {
     return null;
+  }
+}
+
+// ተጠቃሚው ማሳወቂያን በስልኩ ካጠፋ አስተዳዳሪው እንዲያይ ይዘግባል (ፈቃድ አይጠይቅም)
+export async function reportNotificationStatus() {
+  if (Platform.OS === 'web') return;
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    await api.rpc('set_notification_status', { p_on: status === 'granted' });
+  } catch {
+    // ignore
   }
 }
 

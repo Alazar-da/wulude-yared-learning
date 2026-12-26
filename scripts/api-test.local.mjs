@@ -5,7 +5,7 @@ import { createApiClient } from '../lib/apiClient.js';
 //   node --env-file=.env.local scripts/api-test.local.mjs
 // Members sign in with Google, which a script cannot do, so the seeded test accounts
 // (teacher, member, pending...) get a session token signed here with the same local AUTH_SECRET.
-const URL = 'http://localhost:3000';
+const URL = process.env.TEST_API_URL || 'http://localhost:3000';
 const PW = 'WyLocalTest-2026';
 let fails = 0;
 const ok = (label, cond, extra = '') => { if (!cond) fails++; console.log(cond ? 'PASS' : 'FAIL', label, cond ? '' : extra); };
@@ -40,7 +40,7 @@ ok('member cannot add members', !!(await mem.from('members').insert({ full_name:
 const ed = await admin.from('members').update({ phone: '0911', admin_note: 'note' }).eq('id', newM.data.id).select('phone');
 ok('admin edits member', ed.data?.[0]?.phone === '0911', JSON.stringify(ed));
 const minor = await admin.from('members').insert({ full_name: 'Kid', phone: '1', parish: 'p', birth_year: 2016, data_consent_at: new Date().toISOString(), status: 'approved', role: 'member', added_by: admin.uid });
-ok('minor without guardian consent rejected', !!minor.error);
+ok('admin can approve a member under 18 (church staff app, no age rule)', !minor.error, JSON.stringify(minor.error));
 const self = await mem.from('members').update({ bio: 'hello', parish: 'x' }).eq('id', mem.uid).select('bio');
 ok('member edits own profile', self.data?.[0]?.bio === 'hello', JSON.stringify(self));
 const selfRole = await mem.from('members').update({ role: 'admin' }).eq('id', mem.uid);

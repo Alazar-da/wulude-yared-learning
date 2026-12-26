@@ -102,6 +102,8 @@ model members {
   birth_year                                      Int?
   church_education                                String?
   is_ordained                                     Boolean              @default(false)
+  notifications_on                                Boolean?
+  notifications_checked_at                        DateTime?            @db.Timestamptz(6)
   school_level                                    String?
   employed                                        Boolean?
   work_field                                      String?

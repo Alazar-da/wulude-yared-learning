@@ -87,13 +87,15 @@ function MembersList() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return members.filter((m) => {
-      if (tab !== 'all' && m.status !== tab) return false;
+      if (tab === 'notif_off') { if (m.notifications_on !== false) return false; }
+      else if (tab !== 'all' && m.status !== tab) return false;
       if (!q) return true;
       return [m.full_name, m.email, m.phone, m.telegram].some((v) => (v || '').toLowerCase().includes(q));
     });
   }, [members, tab, search]);
 
   const pendingCount = members.filter((m) => m.status === 'pending').length;
+  const notifOffCount = members.filter((m) => m.notifications_on === false).length;
 
   return (
       <Screen>
@@ -111,6 +113,7 @@ function MembersList() {
             { key: 'pending', label: `⏳ የሚጠብቁ (${pendingCount})` },
             { key: 'approved', label: '✅ የጸደቁ' },
             { key: 'rejected', label: '🚫 የታገዱ/ውድቅ' },
+            { key: 'notif_off', label: `🔕 ማሳወቂያ ያጠፉ (${notifOffCount})` },
             { key: 'all', label: 'ሁሉም' },
           ]}
           keyExtractor={(t) => t.key}
@@ -132,6 +135,9 @@ function MembersList() {
                     <Text style={{ fontSize: 15, fontWeight: '700', color: C.navy }} numberOfLines={1}>{displayName(m) || 'ስም አልተገለጸም'}</Text>
                     {!!m.added_by && <Text style={{ fontSize: 11, color: C.amberText }}>📋 በአስተዳዳሪ የተመዘገበ (የአፕ አካውንት የለውም)</Text>}
                     <Text style={{ fontSize: 12, color: C.slate600 }} numberOfLines={1}>📧 {m.email || 'ኢሜይል የለም'}</Text>
+                    {m.notifications_on === false && (
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: C.red || '#b91c1c' }}>🔕 ማሳወቂያ አጥፍቷል{m.notifications_checked_at ? ` (${new Date(m.notifications_checked_at).toLocaleDateString()})` : ''}</Text>
+                    )}
                     <Text style={{ fontSize: 12, color: C.slate600 }}>
                       📞 {m.phone || '—'}{m.telegram ? `   ✈️ ${m.telegram}` : ''}{m.age != null ? `   🎂 ዕድሜ፡ ${m.age}` : ''}
                     </Text>

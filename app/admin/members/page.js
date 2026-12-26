@@ -208,7 +208,8 @@ export default function AdminMembersPage() {
 
   const filtered = useMemo(() => {
     return members.filter((m) => {
-      if (tab !== 'all' && m.status !== tab) return false;
+      if (tab === 'notif_off') { if (m.notifications_on !== false) return false; }
+      else if (tab !== 'all' && m.status !== tab) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
@@ -221,6 +222,7 @@ export default function AdminMembersPage() {
   }, [members, tab, search]);
 
   const pendingCount = members.filter((m) => m.status === 'pending').length;
+  const notifOffCount = members.filter((m) => m.notifications_on === false).length;
 
   return (
     <div className="min-h-screen bg-[#f6f4ee] pb-24">
@@ -267,6 +269,7 @@ export default function AdminMembersPage() {
             { key: 'pending', label: `⏳ የሚጠብቁ (${pendingCount})` },
             { key: 'approved', label: '✅ የጸደቁ' },
             { key: 'rejected', label: '🚫 የታገዱ/ውድቅ' },
+            { key: 'notif_off', label: `🔕 ማሳወቂያ ያጠፉ (${notifOffCount})` },
             { key: 'all', label: 'ሁሉም' },
           ].map((t) => (
             <button
@@ -310,6 +313,12 @@ export default function AdminMembersPage() {
                       <p className="text-xs text-slate-600 truncate">
                         📧 {m.email || 'ኢሜይል የለም'}
                       </p>
+                      {m.notifications_on === false && (
+                        <p className="text-xs font-bold text-red-700">
+                          🔕 ማሳወቂያ አጥፍቷል
+                          {m.notifications_checked_at ? ` (${new Date(m.notifications_checked_at).toLocaleDateString()})` : ''}
+                        </p>
+                      )}
                       <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-600 mt-1">
                         <span>📞 {m.phone || '—'}</span>
                         {m.telegram && <span>✈️ {m.telegram}</span>}

@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../lib/auth';
 import { isStaffRole } from '../../lib/api';
 import { C } from '../../lib/theme';
 import Splash from '../../components/Splash';
-import { registerForPush, useNotificationTaps } from '../../lib/push';
+import { registerForPush, reportNotificationStatus, useNotificationTaps } from '../../lib/push';
 
 function Icon({ emoji, focused }) {
   return <Text style={{ fontSize: 18, opacity: focused ? 1 : 0.8 }}>{emoji}</Text>;
@@ -26,6 +26,12 @@ export default function TabsLayout() {
   const memberId = member?.id;
   useEffect(() => {
     if (memberId && !rejected) registerForPush();
+  }, [memberId, rejected]);
+  // ተመልሶ ሲከፈት — በስልኩ ቅንብር ማሳወቂያ ከጠፋ/ከበራ ለአስተዳዳሪው ይታያል
+  useEffect(() => {
+    if (!memberId || rejected) return undefined;
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && reportNotificationStatus());
+    return () => sub.remove();
   }, [memberId, rejected]);
   useNotificationTaps();
 
@@ -51,7 +57,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'ዋና ገጽ', tabBarIcon: (p) => <Icon emoji="🏠" {...p} /> }} />
-      <Tabs.Screen name="library" options={{ title: 'ዜማ/መጻሕፍት', tabBarIcon: (p) => <Icon emoji="📚" {...p} /> }} />
+      <Tabs.Screen name="library" options={{ title: 'መጻሕፍት', tabBarIcon: (p) => <Icon emoji="📚" {...p} /> }} />
       <Tabs.Screen name="chat" options={{ title: 'መወያያ', tabBarIcon: (p) => <Icon emoji="💬" {...p} /> }} />
       <Tabs.Screen name="quizzes" options={{ title: 'ፈተና', tabBarIcon: (p) => <Icon emoji="📝" {...p} /> }} />
       <Tabs.Screen name="questions" options={{ title: 'ጥያቄ', tabBarIcon: (p) => <Icon emoji="❓" {...p} /> }} />
