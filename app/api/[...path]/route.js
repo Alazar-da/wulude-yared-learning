@@ -38,8 +38,6 @@ function fail(e) {
   if (e?.name?.startsWith('PrismaClient')) {
     if (e.code === 'P2002') message = 'duplicate key value violates unique constraint';
     else if (e.code === 'P2003') message = 'violates foreign key constraint';
-    else if (/members_check/.test(e.message))
-      message = 'አባሉ ከ18 ዓመት በታች ነው፤ ለማጽደቅ የወላጅ/አሳዳጊ ፈቃድ ያስፈልጋል።';
     else if (/members_role_check/.test(e.message)) message = 'ይህ ሚና አይፈቀድም።';
     else if (/check constraint/i.test(e.message)) message = 'violates check constraint';
     else message = 'Database error';

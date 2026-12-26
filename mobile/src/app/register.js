@@ -39,7 +39,6 @@ export default function RegisterScreen() {
   const [talentSelect, setTalentSelect] = useState('');
   const [talentCustom, setTalentCustom] = useState('');
   const [consent, setConsent] = useState(false);
-  const [guardianConsent, setGuardianConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -77,7 +76,6 @@ export default function RegisterScreen() {
     if (!phone.trim()) return setError('እባክዎ ስልክ ቁጥርዎን ያስገቡ።');
     if (isAdult && !telegram.trim()) return setError('ዕድሜዎ 18 እና ከዚያ በላይ ስለሆነ የቴሌግራም @username ማስገባት ግዴታ ነው።');
     if (!consent) return setError('እባክዎ የመረጃ አጠቃቀም ስምምነቱን ያረጋግጡ።');
-    if (calculatedAge < 18 && !guardianConsent) return setError('ከ18 ዓመት በታች ስለሆኑ የወላጅ/አሳዳጊ ፈቃድ መኖሩን ያረጋግጡ።');
 
     const finalWorkField =
       statusType === 'worker'
@@ -118,7 +116,7 @@ export default function RegisterScreen() {
       role: 'member',
       status: 'pending',
       data_consent_at: now,
-      guardian_consent_at: calculatedAge < 18 ? now : null,
+      guardian_consent_at: null,
     });
     if (insErr) {
       setError(insErr.message || 'መመዝገብ አልተቻለም። እባክዎ ደግመው ይሞክሩ።');
@@ -269,15 +267,6 @@ export default function RegisterScreen() {
             <CheckRow checked={sundaySchool} onChange={setSundaySchool} label="የሰንበት ትምህርት ቤት ተማሪ ነኝ" />
 
             <CheckRow checked={consent} onChange={setConsent} label="የግል መረጃዬ ለማኅበሩ አገልግሎት ብቻ እንዲውል ተስማምቻለሁ።" textStyle={{ fontSize: 12 }} />
-            {calculatedAge !== null && calculatedAge < 18 && (
-              <CheckRow
-                checked={guardianConsent}
-                onChange={setGuardianConsent}
-                label="ከ18 ዓመት በታች ስለሆንኩ የወላጅ ወይም የአሳዳጊ ፈቃድ አለኝ።"
-                style={{ backgroundColor: C.amberBg, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: '#fde68a' }}
-                textStyle={{ fontSize: 12, color: C.amberText }}
-              />
-            )}
 
             <Button title="ምዝገባውን ላክ" onPress={onSubmit} loading={loading} />
             <Pressable

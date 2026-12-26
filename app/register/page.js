@@ -66,7 +66,6 @@ export default function RegisterPage() {
   const [talentCustom, setTalentCustom] = useState('');
 
   const [consent, setConsent] = useState(false);
-  const [guardianConsent, setGuardianConsent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -127,10 +126,6 @@ export default function RegisterPage() {
       setError('እባክዎ የመረጃ አጠቃቀም ስምምነቱን ያረጋግጡ።');
       return;
     }
-    if (calculatedAge < 18 && !guardianConsent) {
-      setError('ከ18 ዓመት በታች ስለሆኑ የወላጅ/አሳዳጊ ፈቃድ መኖሩን ያረጋግጡ።');
-      return;
-    }
 
     const finalWorkField =
       statusType === 'worker'
@@ -178,7 +173,7 @@ export default function RegisterPage() {
       role: 'member',
       status: 'pending',
       data_consent_at: new Date().toISOString(),
-      guardian_consent_at: calculatedAge < 18 ? new Date().toISOString() : null,
+      guardian_consent_at: null,
     });
 
     if (insertErr) {
@@ -501,17 +496,6 @@ export default function RegisterPage() {
               <span>የግል መረጃዬ ለማኅበሩ አገልግሎት ብቻ እንዲውል ተስማምቻለሁ።</span>
             </label>
 
-            {calculatedAge !== null && calculatedAge < 18 && (
-              <label className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={guardianConsent}
-                  onChange={(e) => setGuardianConsent(e.target.checked)}
-                  className="mt-0.5 accent-[#0F2042]"
-                />
-                <span>ከ18 ዓመት በታች ስለሆንኩ የወላጅ ወይም የአሳዳጊ ፈቃድ አለኝ።</span>
-              </label>
-            )}
           </div>
 
           <button
