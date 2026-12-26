@@ -6,6 +6,7 @@ import {
   ETHIOPIAN_MONTHS,
   ethiopianToGregorian,
   calculateAgeFromGregorian,
+  toEthiopianDate,
 } from '../../lib/ethiopianDate';
 
 const WORK_FIELDS = [
@@ -47,6 +48,12 @@ export default function RegisterPage() {
   const [telegram, setTelegram] = useState('');
   const [parish, setParish] = useState('የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል');
   const [isOrdained, setIsOrdained] = useState(false);
+  const [sefer, setSefer] = useState('');
+  const [abinet, setAbinet] = useState('');
+  const [deaconYear, setDeaconYear] = useState('');
+  const [serviceRole, setServiceRole] = useState('');
+  const [spiritualFather, setSpiritualFather] = useState('');
+  const [sundaySchool, setSundaySchool] = useState(false);
 
   // ተማሪ vs ሠራተኛ
   const [statusType, setStatusType] = useState('student');
@@ -156,6 +163,12 @@ export default function RegisterPage() {
       telegram: cleanTg,
       parish: parish.trim() || 'የጃቴ ቅድስት ኪዳነ ምሕረት ካቴድራል',
       is_ordained: isOrdained,
+      sefer: sefer.trim() || null,
+      abinet_school: abinet || null,
+      deacon_year: isOrdained && deaconYear ? Number(deaconYear) : null,
+      service_role: serviceRole.trim() || null,
+      spiritual_father: spiritualFather.trim() || null,
+      is_sunday_school: sundaySchool,
       status_type: statusType,
       employed: statusType === 'worker',
       school_level: statusType === 'student' ? schoolLevel.trim() || null : null,
@@ -188,7 +201,7 @@ export default function RegisterPage() {
           />
           <h1 className="mt-2 text-xl font-bold text-[#D4AF37]">የአባልነት ምዝገባ</h1>
           <p className="text-xs text-slate-300 mt-1">
-            እባክዎ መሠረታዊ መረጃዎን ይሙሉ፤ ወዲያውኑ ወደ መተግበሪያው ይገባሉ
+            መረጃዎን ይሙሉ፤ አስተዳዳሪው ሲያጸድቅ መጠቀም ይጀምራሉ
           </p>
         </div>
 
@@ -278,7 +291,7 @@ export default function RegisterPage() {
                 className="px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
               >
                 <option value="">ዓ.ም.</option>
-                {Array.from({ length: 60 }, (_, i) => 2015 - i).map((yr) => (
+                {Array.from({ length: 70 }, (_, i) => toEthiopianDate().year - 3 - i).map((yr) => (
                   <option key={yr} value={yr}>{yr} ዓ.ም.</option>
                 ))}
               </select>
@@ -334,6 +347,10 @@ export default function RegisterPage() {
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#D4AF37] outline-none"
             />
           </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">ሰፈር / አድራሻ</label>
+            <input type="text" value={sefer} onChange={(e) => setSefer(e.target.value)} placeholder="ምሳሌ፡ ጃቴ 08" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#D4AF37] outline-none" />
+          </div>
 
           <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
             <input
@@ -346,6 +363,13 @@ export default function RegisterPage() {
               ዲቁና / ክህነት ተቀብያለሁ
             </span>
           </label>
+
+          {isOrdained && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">ዲቁና የተቀበሉበት ዓመት (ዓ.ም.)</label>
+              <input inputMode="numeric" value={deaconYear} onChange={(e) => setDeaconYear(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))} placeholder="ምሳሌ፡ 2012" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#D4AF37] outline-none" />
+            </div>
+          )}
 
           {/* ተማሪ vs ሠራተኛ */}
           <div className="space-y-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70">
@@ -444,6 +468,28 @@ export default function RegisterPage() {
             )}
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">የአብነት ትምህርት (4ቱ ቤቶች)</label>
+            <select value={abinet} onChange={(e) => setAbinet(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#D4AF37] outline-none bg-white">
+              <option value="">ይምረጡ (አማራጭ)...</option>
+              {['ገና አልጀመርኩም', 'ንባብ ቤት', 'ዜማ ቤት', 'ቅኔ ቤት', 'ትርጓሜ (መጻሕፍት) ቤት'].map((o) => (
+                <option key={o} value={o}>{o}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">የአገልግሎት ክፍል</label>
+            <input type="text" value={serviceRole} onChange={(e) => setServiceRole(e.target.value)} placeholder="ምሳሌ፡ መዝሙር ክፍል / ትምህርት (አማራጭ)" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#D4AF37] outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">የንስሐ አባት</label>
+            <input type="text" value={spiritualFather} onChange={(e) => setSpiritualFather(e.target.value)} placeholder="(አማራጭ)" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-[#D4AF37] outline-none" />
+          </div>
+          <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+            <input type="checkbox" checked={sundaySchool} onChange={(e) => setSundaySchool(e.target.checked)} className="w-4 h-4 accent-[#0F2042]" />
+            <span className="text-sm font-medium text-slate-800">የሰንበት ትምህርት ቤት ተማሪ ነኝ</span>
+          </label>
+
           <div className="space-y-2 pt-1">
             <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer">
               <input
@@ -473,7 +519,7 @@ export default function RegisterPage() {
             disabled={loading}
             className="w-full py-3 rounded-xl bg-[#0F2042] hover:bg-[#162d5c] text-[#D4AF37] font-bold shadow transition disabled:opacity-60"
           >
-            {loading ? 'በመመዝገብ ላይ...' : 'ምዝገባውን አጠናቅቅና ግባ'}
+            {loading ? 'በመመዝገብ ላይ...' : 'ምዝገባውን ላክ'}
           </button>
         </form>
       </div>

@@ -18,6 +18,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     api.auth.getSession().then(({ data }) => data.session && router.replace('/'));
+    if (new URLSearchParams(window.location.search).get('error'))
+      setError('በGmail መግባት አልተቻለም። እባክዎ ደግመው ይሞክሩ።');
   }, [api, router]);
 
   async function onSubmit(e) {
@@ -50,7 +52,7 @@ export default function LoginPage() {
           {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">{error}</div>}
           <button
             type="button"
-            onClick={() => api.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/` } })}
+            onClick={() => api.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/auth/callback` } })}
             className="w-full py-3 rounded-xl border border-slate-300 bg-white font-semibold text-slate-800 hover:bg-slate-50"
           >
             G&nbsp;&nbsp; በGmail ይግቡ / ይመዝገቡ
